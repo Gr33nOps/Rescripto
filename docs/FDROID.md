@@ -1,7 +1,9 @@
 # Publishing Rescripto on F-Droid
 
 This page covers what's been done to make Rescripto buildable by F-Droid, the
-draft build recipe, and the steps that still need a person.
+submitted build recipe, and the steps that still need a person. The merge
+request builds 1.3.4 and matches the GitHub release. It is waiting for the
+maintainers.
 
 ## Current state
 
@@ -59,9 +61,9 @@ Repo: https://github.com/Gr33nOps/Rescripto.git
 Binaries: https://github.com/Gr33nOps/Rescripto/releases/download/v%v/app-arm64-v8a-release.apk
 
 Builds:
-  - versionName: 1.3.1
-    versionCode: 202
-    commit: <full commit hash of the v1.3.1 tag>
+  - versionName: 1.3.4
+    versionCode: 232
+    commit: a5e3710041ac9d685a0613f4da5e7e3ebdcb4c4a
     sudo:
       - mkdir -p /home/runner/work/Rescripto
       - chown -R vagrant /home/runner
@@ -103,8 +105,8 @@ UpdateCheckMode: Tags ^v[0-9.]+$
 VercodeOperation:
   - 10 * %c + 2
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: 1.3.1
-CurrentVersionCode: 202
+CurrentVersion: 1.3.4
+CurrentVersionCode: 232
 ```
 
 Notes on fields above:
@@ -118,7 +120,7 @@ Notes on fields above:
   single quotes, and bumping Flutter for a release needs no fdroiddata change.
 - `--split-per-abi` makes `android/app/build.gradle.kts` set the version code
   to `versionCode * 10 + ABI` (1 = armeabi-v7a, 2 = arm64-v8a, 3 = x86_64), so
-  1.3.1+20 becomes 202 for arm64. `VercodeOperation` tells F-Droid's auto
+  1.3.4+23 becomes 232 for arm64. `VercodeOperation` tells F-Droid's auto
   update the same thing. Only arm64 is built, so it has one entry. The GitHub
   release runs the same split build.
 - `--enforce-lockfile` fails the build if `pubspec.lock` is out of date, so
@@ -182,8 +184,8 @@ flutter build apk --release --split-per-abi --target-platform android-arm64
 Leave `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`
 and `ANDROID_KEY_PASSWORD` unset. The APK at
 `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` should be unsigned
-and have version code 202. To install
-it on your own device, sign it with a debug key first:
+and have the version code from the recipe (232 for 1.3.4). To install it on
+your own device, sign it with a debug key first:
 
 ```sh
 apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android app-arm64-v8a-release.apk

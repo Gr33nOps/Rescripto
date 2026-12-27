@@ -1,5 +1,8 @@
 # F-Droid device retest
 
+This is a record of the October 2026 test, before 1.3.2 was released. See the
+[changelog](../CHANGELOG.md) for what has been fixed since.
+
 Related review: https://gitlab.com/fdroid/fdroiddata/-/merge_requests/49009#note_4067917436
 
 The isolated QA build was tested on a Redmi 12 (Android 15), leaving the
