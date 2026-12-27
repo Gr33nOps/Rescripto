@@ -5,6 +5,28 @@ All notable changes to Rescripto are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.3.3] - 2026-12-28
+
+### Fixed
+
+- Good rewrites are no longer thrown away because they write 3pm as 3:00 PM,
+  spell out a number, add a thousands separator or say "unable to join"
+  instead of "can't make". If a number, time or detail may have changed, the
+  result now says so and is shown anyway. Unrequested translations are still
+  rejected.
+- A translation asked for in a custom instruction or tone is kept.
+- A model download interrupted during its final check now finishes the next
+  time you tap Download, instead of failing every time.
+- Casual English is no longer mistaken for Dutch or Afrikaans, which made
+  Rescripto throw away good rewrites.
+- The Quick Settings tile works again on Android 10 and newer. It opens
+  Rescripto with the text you copied, and has a proper icon.
+- Using Rescripto from another app's text selection menu no longer stops
+  later rewrites from being saved to History.
+- Applying the server's copy in WebDAV sync now restores rewrite history too,
+  without duplicating entries already on the phone.
+- The clock and battery icons in the status bar are visible in the light theme.
+
 ## [1.3.2] - 2026-10-27
 
 ### Changed
@@ -281,6 +303,8 @@ app architecture) predates this changelog. See `git log` or the
 [commit history](https://github.com/Gr33nOps/Rescripto/commits/main) for
 the full record.
 
+[1.3.3]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.3.3
+[1.3.2]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.3.2
 [1.3.1]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.3.1
 [1.3.0]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.3.0
 [1.2.10]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.2.10

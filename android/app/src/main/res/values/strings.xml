@@ -6,4 +6,6 @@
     <string name="process_text_label">Rewrite with Rescripto</string>
     <!-- Quick Settings tile label. -->
     <string name="tile_label">Rescripto</string>
+    <!-- Shown when the Quick Settings tile is tapped with nothing copied. -->
+    <string name="tile_clipboard_empty">Copy some text first</string>
 </resources>

@@ -117,65 +117,11 @@ class ModelManager extends ChangeNotifier {
         offset = 0;
       }
 
-      final response = await _dio.get<ResponseBody>(
-        model.downloadUrl,
-        cancelToken: cancelToken,
-        options: Options(
-          responseType: ResponseType.stream,
-          headers: offset > 0 ? {'Range': 'bytes=$offset-'} : null,
-          validateStatus: (status) => status == 200 || status == 206,
-        ),
-      );
-      if (response.data == null) {
-        throw StateError('The model server returned no data.');
-      }
-
-      final resumed = offset > 0 && response.statusCode == 206;
-      if (!resumed) offset = 0;
-      final sink = part.openWrite(
-        mode: resumed ? FileMode.append : FileMode.write,
-      );
-      var received = offset;
-      final startedAt = offset;
-      final clock = Stopwatch()..start();
-      var lastNotifyMs = 0;
-      try {
-        await for (final chunk in response.data!.stream) {
-          sink.add(chunk);
-          received += chunk.length;
-
-          // Chunks arrive every few kilobytes. Rebuilding the models screen on
-          // each one meant tens of thousands of layout passes over a 2 GB
-          // download — enough UI work to visibly throttle the transfer itself.
-          final elapsedMs = clock.elapsedMilliseconds;
-          final done = received >= model.sizeBytes;
-          if (!done && elapsedMs - lastNotifyMs < _progressIntervalMs) continue;
-          lastNotifyMs = elapsedMs;
-
-          final seconds = elapsedMs / 1000;
-          final speed = seconds > 0.5
-              ? (received - startedAt) / (1024 * 1024) / seconds
-              : null;
-          _progress[model.id] = DownloadProgress(
-            modelId: model.id,
-            status: DownloadStatus.downloading,
-            fraction: (received / model.sizeBytes).clamp(0, 1),
-            receivedMb: received / (1024 * 1024),
-            totalMb: model.sizeBytes / (1024 * 1024),
-            speedMbPerSec: speed,
-            eta: speed != null && speed > 0
-                ? Duration(
-                    seconds:
-                        ((model.sizeBytes - received) / (1024 * 1024) / speed)
-                            .round(),
-                  )
-                : null,
-          );
-          notifyListeners();
-        }
-        await sink.flush();
-      } finally {
-        await sink.close();
+      // The app can be closed after the last byte arrives but before the
+      // checksum finishes. There is nothing left to request then, and asking
+      // for it anyway gets a 416 on every retry, so go straight to verifying.
+      if (offset < model.sizeBytes) {
+        await _fetch(model, part, offset, cancelToken);
       }
 
       _progress[model.id] = DownloadProgress(
@@ -225,6 +171,76 @@ class ModelManager extends ChangeNotifier {
       _cancelTokens.remove(model.id);
       _activeModelId = '';
       notifyListeners();
+    }
+  }
+
+  /// Streams [model] into [part], continuing from [offset] when the server
+  /// supports it.
+  Future<void> _fetch(
+    AiModel model,
+    File part,
+    int offset,
+    CancelToken cancelToken,
+  ) async {
+    final response = await _dio.get<ResponseBody>(
+      model.downloadUrl,
+      cancelToken: cancelToken,
+      options: Options(
+        responseType: ResponseType.stream,
+        headers: offset > 0 ? {'Range': 'bytes=$offset-'} : null,
+        validateStatus: (status) => status == 200 || status == 206,
+      ),
+    );
+    if (response.data == null) {
+      throw StateError('The model server returned no data.');
+    }
+
+    final resumed = offset > 0 && response.statusCode == 206;
+    if (!resumed) offset = 0;
+    final sink = part.openWrite(
+      mode: resumed ? FileMode.append : FileMode.write,
+    );
+    var received = offset;
+    final startedAt = offset;
+    final clock = Stopwatch()..start();
+    var lastNotifyMs = 0;
+    try {
+      await for (final chunk in response.data!.stream) {
+        sink.add(chunk);
+        received += chunk.length;
+
+        // Chunks arrive every few kilobytes. Rebuilding the models screen on
+        // each one meant tens of thousands of layout passes over a 2 GB
+        // download — enough UI work to visibly throttle the transfer itself.
+        final elapsedMs = clock.elapsedMilliseconds;
+        final done = received >= model.sizeBytes;
+        if (!done && elapsedMs - lastNotifyMs < _progressIntervalMs) continue;
+        lastNotifyMs = elapsedMs;
+
+        final seconds = elapsedMs / 1000;
+        final speed = seconds > 0.5
+            ? (received - startedAt) / (1024 * 1024) / seconds
+            : null;
+        _progress[model.id] = DownloadProgress(
+          modelId: model.id,
+          status: DownloadStatus.downloading,
+          fraction: (received / model.sizeBytes).clamp(0, 1),
+          receivedMb: received / (1024 * 1024),
+          totalMb: model.sizeBytes / (1024 * 1024),
+          speedMbPerSec: speed,
+          eta: speed != null && speed > 0
+              ? Duration(
+                  seconds:
+                      ((model.sizeBytes - received) / (1024 * 1024) / speed)
+                          .round(),
+                )
+              : null,
+        );
+        notifyListeners();
+      }
+      await sink.flush();
+    } finally {
+      await sink.close();
     }
   }
 

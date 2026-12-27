@@ -152,7 +152,10 @@ class WorkflowRunner extends ChangeNotifier {
       maxOutputTokens: tone.maxOutputTokens,
       stopSequences: tone.stopSequences,
     );
-    final languageProfile = LanguageFidelity.inspect(inputText);
+    final languageProfile = LanguageFidelity.inspect(
+      inputText,
+      instructions: [tone.instruction, step.customInstruction],
+    );
 
     Future<List<String>> attempt({
       bool strictRetry = false,

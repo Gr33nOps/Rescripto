@@ -1,0 +1,6 @@
+- Quick Settings tile opens your copied text again
+- Casual English is no longer mistaken for another language
+- Good rewrites are kept; a notice says when a number or time may have changed
+- History keeps saving after you use the text selection menu
+- WebDAV sync restores rewrite history
+- Interrupted model downloads finish correctly

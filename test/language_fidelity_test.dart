@@ -154,32 +154,102 @@ void main() {
     );
   });
 
-  test('English rewrite cannot omit an explicit missed meeting', () {
+  group('detailsMayHaveChanged', () {
+    const meeting = "Hey sorry I can't make the meeting on Tuesday at 3pm.";
+
+    test('accepts correct rewrites that only change the wording or format', () {
+      const rewrites = [
+        (meeting, 'I’m sorry, I can’t make the meeting on Tuesday at 3pm.'),
+        (meeting, "I'm unable to join the meeting on Tuesday at 3 PM."),
+        (meeting, "I won't be at the meeting on Tuesday at 3:00 PM."),
+        (meeting, 'I am unavailable for the meeting on Tuesday at 3pm.'),
+        (meeting, 'I have to miss the meeting on Tuesday at 3pm.'),
+        ('i got 2 questions', 'I have two questions.'),
+        ('i got two questions', 'I have 2 questions.'),
+        ('it was 10000 dollars', 'It was 10,000 dollars.'),
+        ('from 3pm to 5pm please', 'To 5pm from 3pm, please.'),
+        (
+          'send the report, then call the client',
+          '1. Send the report.\n2. Call the client.',
+        ),
+        ('ab 13 uhr online', 'Ab 13:00 Uhr online.'),
+      ];
+      for (final (source, output) in rewrites) {
+        expect(
+          LanguageFidelity.detailsMayHaveChanged(source, output),
+          isFalse,
+          reason: output,
+        );
+      }
+    });
+
+    test('flags changed, dropped and invented details', () {
+      const rewrites = [
+        ('ab 13 uhr online', "I'll be online at 1 PM."),
+        ('bring the 12 reports', 'Bring the reports.'),
+        ('call me tomorrow', 'Call me tomorrow at 9.'),
+        ('it was 10000 dollars', 'It was 1,000 dollars.'),
+        ('at 3:30 pm', 'At 3 PM.'),
+        (meeting, 'Can we move the meeting on Tuesday at 3pm?'),
+      ];
+      for (final (source, output) in rewrites) {
+        expect(
+          LanguageFidelity.detailsMayHaveChanged(source, output),
+          isTrue,
+          reason: output,
+        );
+      }
+    });
+  });
+
+  test('changed numbers alone never reject a rewrite', () {
     final profile = LanguageFidelity.inspect(
-      "I won't be able to make the meeting on Tuesday at 3pm. "
-      'Can we move it to Thursday at 10am? I will bring the 12 reports from Maria.',
+      'hey can we talk tomorrow at 3pm about the budget',
     );
+    expect(profile.rejects('Could we talk tomorrow at 4pm?'), isFalse);
+  });
+
+  test('casual English is not mistaken for Dutch or Afrikaans', () {
+    const drafts = [
+      ("hey i can't make the meeting on tuesday, can we move it",
+        "I can't make the meeting on Tuesday. Could we move it?"),
+      ('hey can we meet on friday afternoon',
+        'Are you free to meet on Friday afternoon?'),
+      ('running late, be there in 10', "I'm running late. I'll be there in 10."),
+      ('is it ok if i bring a friend on sunday',
+        'Would it be okay if I brought a friend on Sunday?'),
+    ];
+    for (final (draft, rewrite) in drafts) {
+      final profile = LanguageFidelity.inspect(draft);
+      expect(profile.languages.difference({'en'}), isEmpty, reason: draft);
+      expect(profile.rejects(rewrite), isFalse, reason: draft);
+    }
+  });
+
+  test('Dutch that shares words with English stays Dutch', () {
+    final profile = LanguageFidelity.inspect(
+      'we moeten in de week na de vakantie even bellen',
+    );
+    expect(profile.languages, {'nl'});
     expect(
-      profile.rejects(
-        'Can we reschedule the meeting from Tuesday at 3pm to Thursday at '
-        '10am? I will bring the 12 reports from Maria.',
-      ),
+      profile.rejects('We should have a call in the week after the holiday.'),
       isTrue,
     );
-    expect(
-      profile.rejects(
-        "I can't attend the meeting on Tuesday at 3pm. Could we move it "
-        'to Thursday at 10am? I will bring the 12 reports from Maria.',
-      ),
-      isFalse,
-    );
-    expect(
-      profile.rejects(
-        'I have to miss the meeting on Tuesday at 3pm. Could we move it '
-        'to Thursday at 10am? I will bring the 12 reports from Maria.',
-      ),
-      isFalse,
-    );
+  });
+
+  test('a translation the user asked for is kept', () {
+    const draft = 'hallo, ich komme morgen nicht ins Büro weil mein Zug ausfällt';
+    const english =
+        'Hello, I will not be in the office tomorrow because my train was '
+        'cancelled.';
+    LanguageProfile withInstruction(String text) =>
+        LanguageFidelity.inspect(draft, instructions: [text]);
+
+    expect(withInstruction('Translate to English').rejects(english), isFalse);
+    expect(withInstruction('Translate to English').promptCues, isEmpty);
+    expect(withInstruction('Bitte übersetze das').rejects(english), isFalse);
+    expect(withInstruction('Do not translate').rejects(english), isTrue);
+    expect(withInstruction('Keep it short').rejects(english), isTrue);
   });
 
   test('ambiguous short text is not assigned a guessed language', () {

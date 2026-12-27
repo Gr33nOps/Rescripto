@@ -54,6 +54,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('points out a changed number only when there is one', (
+    tester,
+  ) async {
+    RewriteResult result(String output) => RewriteResult(
+      request: _request.copyWith(sourceText: 'Meet at 3pm'),
+      outputs: [RewriteOutput(text: output)],
+    );
+    final notice = find.textContaining('may have changed');
+
+    await tester.pumpWidget(_host(result('Let us meet at 3:00 PM.')));
+    expect(notice, findsNothing);
+
+    await tester.pumpWidget(_host(result('Let us meet at 4 PM.'), textScale: 2));
+    expect(notice, findsOneWidget);
+    expect(find.text('Let us meet at 4 PM.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('warns users to check a generated rewrite', (tester) async {
     await tester.pumpWidget(_host(_result(1)));
 

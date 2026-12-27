@@ -202,6 +202,8 @@ class BackupService {
         break;
       case HistoryRestoreStrategy.append:
         await storage.appendHistory(bundle.history);
+      case HistoryRestoreStrategy.merge:
+        await storage.mergeHistory(bundle.history);
       case HistoryRestoreStrategy.replace:
         await storage.replaceHistory(bundle.history);
     }

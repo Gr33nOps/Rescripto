@@ -1,19 +1,17 @@
 package com.rescripto.rescripto
 
 import android.app.PendingIntent
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import android.widget.Toast
 
 /**
- * Quick Settings tile: tap reads the clipboard and opens the app with that
- * text pre-loaded into the rewrite screen — the same [MainActivity.ACTION_TILE_REWRITE]
- * path a share does, just triggered from the clipboard instead of an
- * incoming SEND intent.
+ * Quick Settings tile: tap opens the app with the clipboard's text pre-loaded
+ * into the rewrite screen.
+ *
+ * The clipboard is read by [MainActivity], not here. Since Android 10 only the
+ * focused app may read it, and a tile service never has focus.
  *
  * Deliberately does not rewrite in the tile's own process. The tile host
  * process is not where an on-device model should ever load; handing off to
@@ -36,22 +34,8 @@ class RescriptoTileService : TileService() {
     override fun onClick() {
         super.onClick()
 
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clip = clipboard.primaryClip
-        val text = if (clip != null && clip.itemCount > 0) {
-            clip.getItemAt(0).coerceToText(this)?.toString()?.trim()
-        } else {
-            null
-        }
-
-        if (text.isNullOrEmpty()) {
-            Toast.makeText(this, "Copy some text first", Toast.LENGTH_SHORT).show()
-            return
-        }
-
         val intent = Intent(this, MainActivity::class.java).apply {
             action = MainActivity.ACTION_TILE_REWRITE
-            putExtra(Intent.EXTRA_TEXT, text)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
         }
 

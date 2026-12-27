@@ -13,7 +13,7 @@ draft build recipe, and the steps that still need a person.
 | Unsigned release build | Done. `flutter build apk --release` without the `ANDROID_KEY*` variables produces an unsigned APK. |
 | No Google dependency metadata block | Done. `dependenciesInfo` is disabled in `android/app/build.gradle.kts`. |
 | Fastlane metadata | Done: `fastlane/metadata/android/en-US` has the title, descriptions, icon and a changelog per version code. |
-| Screenshots | Not added yet. Optional for F-Droid, but the listing looks bare without them. Put PNGs in `fastlane/metadata/android/en-US/images/phoneScreenshots/`. |
+| Screenshots | Done: four phone screenshots in `fastlane/metadata/android/en-US/images/phoneScreenshots/`. |
 | No tracking or update checks | Done. The unused "Update checks" switch was removed in 1.3.0. |
 | Version code | `pubspec.yaml` `version: X.Y.Z+N`. `N` is the Android version code and must go up with every release. |
 
@@ -204,9 +204,5 @@ that contains the recipe.
    downloadable models.
 3. After each release, check that F-Droid's build still matches the GitHub
    APK. A mismatch blocks that version on F-Droid.
-4. Add two to four phone screenshots to
-   `fastlane/metadata/android/en-US/images/phoneScreenshots/` (the rewrite
-   screen with a result, tones, the privacy screen and the models screen are
-   good picks).
-5. Once the app is listed, add an F-Droid badge and link to the README's
+4. Once the app is listed, add an F-Droid badge and link to the README's
    Install section.

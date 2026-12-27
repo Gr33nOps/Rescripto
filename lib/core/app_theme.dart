@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// App-wide theming (Material 3, light + dark, strictly black & white).
 abstract final class AppTheme {
@@ -98,6 +99,13 @@ abstract final class AppTheme {
         elevation: 0,
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
+        // The icon colour is otherwise guessed from the bar's background,
+        // and transparent counts as dark: white icons on a white screen.
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarBrightness: scheme.brightness,
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        ),
         titleTextStyle: TextStyle(
           color: scheme.onSurface,
           fontSize: 20,

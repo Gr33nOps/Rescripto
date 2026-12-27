@@ -341,7 +341,10 @@ class RewriteController extends ChangeNotifier {
         maxOutputTokens: tone.maxOutputTokens,
         stopSequences: tone.stopSequences,
       );
-      final languageProfile = LanguageFidelity.inspect(request.sourceText);
+      final languageProfile = LanguageFidelity.inspect(
+        request.sourceText,
+        instructions: [tone.instruction, request.customInstruction],
+      );
 
       Future<RewriteOutput> attempt({
         bool strictRetry = false,

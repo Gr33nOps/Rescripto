@@ -34,7 +34,7 @@ String describeEngineError(EngineException error) => switch (error) {
         'on-device models sometimes do that with ordinary writing. A '
         'different model in the Models tab usually helps.',
   RewriteFidelityException() =>
-    'The model changed the draft’s language or numbers, so its result was '
+    'The model changed the draft’s language, so its result was '
         'discarded. Your original text is still here. Try another model.',
   OutOfMemoryException() =>
     'There isn’t enough memory for this model. Try a smaller model, or a '
