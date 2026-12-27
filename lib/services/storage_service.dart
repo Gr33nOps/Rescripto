@@ -52,6 +52,30 @@ class StorageService {
     });
   }
 
+  /// Inserts the [entries] not already present, as one all-or-nothing unit.
+  ///
+  /// Row ids differ between devices, so an entry counts as already present
+  /// when its text and creation time match.
+  Future<void> mergeHistory(List<HistoryEntry> entries) async {
+    (String, String, String) key(Map<String, Object?> row) => (
+      row['original'] as String,
+      row['rewritten'] as String,
+      row['created_at'] as String,
+    );
+    final db = await _database.db;
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'history',
+        columns: ['original', 'rewritten', 'created_at'],
+      );
+      final present = rows.map(key).toSet();
+      for (final entry in entries) {
+        final row = entry.toMap(includeId: false);
+        if (present.add(key(row))) await txn.insert('history', row);
+      }
+    });
+  }
+
   /// Clears existing history and inserts [entries] as one all-or-nothing
   /// unit.
   ///

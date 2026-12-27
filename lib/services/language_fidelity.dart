@@ -9,7 +9,15 @@ class LanguageFidelity {
 
   static final LanguageDetector _detector = LanguageDetector.pureDart();
 
-  static LanguageProfile inspect(String source) {
+  /// Detects the languages in [source] and the prompt cues that protect them.
+  ///
+  /// [instructions] are the tone and custom instructions the user chose. When
+  /// they ask for a translation, a change of language is the correct result.
+  static LanguageProfile inspect(
+    String source, {
+    List<String> instructions = const [],
+  }) {
+    final translationRequested = instructions.any(_asksForTranslation);
     final whole = _languageOf(source);
     final parts = _parts(source);
     final languages = <String>{};
@@ -35,18 +43,150 @@ class LanguageFidelity {
       }
     }
 
-    return LanguageProfile(source, languages, cues);
+    return LanguageProfile(
+      source,
+      languages,
+      translationRequested ? const [] : cues,
+      translationRequested: translationRequested,
+    );
   }
+
+  static final RegExp _translate = RegExp(
+    r'übersetz|\b(?:translat|uebersetz|tradu[iczs])',
+    caseSensitive: false,
+  );
+  static final RegExp _doNotTranslate = RegExp(
+    r"\b(?:not|never|without|no|don['’]t)\s+(?:\w+\s+)?translat",
+    caseSensitive: false,
+  );
+
+  static bool _asksForTranslation(String instruction) =>
+      _translate.hasMatch(instruction) &&
+      !_doNotTranslate.hasMatch(instruction);
+
+  /// Whether [output] may have changed a number, or dropped that the writer
+  /// will miss a meeting.
+  ///
+  /// This only decides whether to show a warning. Correct rewrites reformat
+  /// times, spell out digits and rephrase, so a text comparison is never sure
+  /// enough to throw a rewrite away.
+  static bool detailsMayHaveChanged(String source, String output) {
+    final before = _numbersIn(source);
+    final after = _numbersIn(output);
+    if (!before.digits.every(after.all.contains) ||
+        !after.digits.every(before.all.contains)) {
+      return true;
+    }
+    return _missedMeeting.hasMatch(_plainApostrophes(source)) &&
+        RegExp(r'\bmeeting\b', caseSensitive: false).hasMatch(output) &&
+        !_absence.hasMatch(_plainApostrophes(output));
+  }
+
+  static ({Set<String> digits, Set<String> all}) _numbersIn(String text) {
+    final normalized = text
+        // List markers a rewrite may add: "1. Send the report".
+        .replaceAll(RegExp(r'^\s*\d{1,2}[.)]\s+', multiLine: true), '')
+        // 10,000 and 10.000 are 10000.
+        .replaceAll(RegExp(r'(?<=\d)[.,](?=\d{3}(?!\d))'), '')
+        // 3:00 PM is 3 PM.
+        .replaceAll(RegExp(r'(?<=\d):00\b'), '');
+    final digits = RegExp(r'\d+')
+        .allMatches(normalized)
+        .map((m) => m.group(0)!.replaceFirst(RegExp(r'^0+(?=\d)'), ''))
+        .toSet();
+    final words = RegExp(r'[a-z]+')
+        .allMatches(normalized.toLowerCase())
+        .map((m) => _numberWords.indexOf(m.group(0)!))
+        .where((value) => value >= 0)
+        .map((value) => '$value');
+    return (digits: digits, all: {...digits, ...words});
+  }
+
+  static const _numberWords = [
+    'zero', 'one', 'two', 'three', 'four', 'five', 'six', //
+    'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+  ];
+
+  static String _plainApostrophes(String text) => text.replaceAll('’', "'");
+
+  static final RegExp _missedMeeting = RegExp(
+    r"\b(?:(?:can't|cannot|won't|will not|unable to|not able to)\b.{0,35}\b(?:attend|make|join|come to|be at)\b.{0,20}\bmeeting\b|(?:miss|missing)\b.{0,20}\bmeeting\b)",
+    caseSensitive: false,
+  );
+
+  static final RegExp _absence = RegExp(
+    r"n't\b|\b(?:not|cannot|unable|unavailable|miss|missing|absent|conflict|skip)\b",
+    caseSensitive: false,
+  );
 
   static String? _languageOf(String text) {
     final script = _detector.dominantScript(text);
     final minimum = script == 'Latn' ? 24 : 8;
     if (text.runes.length < minimum) return null;
+    if (script == 'Latn' && _readsAsEnglish(text)) return 'en';
     return switch (_detector.detect(text)) {
       Detected(best: final guess) => guess.code,
       Undetermined() => null,
     };
   }
+
+  /// The n-gram detector often takes short, casual English for Dutch or
+  /// Afrikaans. When most words are common English ones, trust those instead.
+  ///
+  /// At least two must be words the related languages don't share, so that a
+  /// Dutch "we ... in ... is" isn't enough by itself.
+  static bool _readsAsEnglish(String text) {
+    final words = RegExp(r"[^\W\d_]+(?:'[^\W\d_]+)?", unicode: true)
+        .allMatches(_plainApostrophes(text.toLowerCase()))
+        .map((m) => m.group(0)!)
+        .toList();
+    final distinct = words
+        .where((w) => _englishWords.contains(w) || _contraction.hasMatch(w))
+        .length;
+    final shared = words.where(_sharedWords.contains).length;
+    return distinct >= 2 && (distinct + shared) * 2 >= words.length;
+  }
+
+  static final RegExp _contraction = RegExp(r"(?:n't|'(?:ll|re|ve|m|d))$");
+
+  static final Set<String> _englishWords =
+      ('the and you your yours that this these those there their they them '
+              'with from have has had having would could should will shall '
+              'might must been being were are because about which what when '
+              'where why how who whose while after before again always never '
+              'every each other another some any many much more most than then '
+              'very really just only even still already also too yet our ours '
+              'its his her she him myself yourself himself themselves '
+              'hey hello thanks thank please sorry yes yeah okay '
+              'can cannot do does did done doing get got getting give gave '
+              'given go going gone went come coming came make made making take '
+              'took taking send sent sending meet met know knew known think '
+              'thought want wanted need needed like liked look looking see saw '
+              'seen say said says tell told ask asked asking let lets help '
+              'helped work working worked call called calling talk talking '
+              'move moved pay paid buy bought bring brought find found check '
+              'checked finish finished start started leave leaving left keep '
+              'kept try trying tried use used wait waiting change changed '
+              'today tomorrow yesterday tonight morning afternoon evening '
+              'week weeks month months year years day days time hour hours '
+              'minutes monday tuesday wednesday thursday friday saturday '
+              'sunday next last first soon late early later now '
+              'good great nice bad new old big small right wrong sure free '
+              'happy able ready busy people person team house home office '
+              'school money car dinner lunch food meeting report file email '
+              'message question questions answer problem thing things something '
+              'anything nothing everything someone anyone everyone '
+              'one two three four five six seven eight nine ten '
+              'not for but out up down off over under into through back here '
+              'if of to at by my it be as')
+          .split(' ')
+          .toSet();
+
+  /// English words that Dutch, German, French and others also use.
+  static const _sharedWords = {
+    'a', 'all', 'am', 'an', 'hi', 'i', 'in', 'is', 'me', 'no', 'ok', 'on', //
+    'or', 'so', 'us', 'was', 'we',
+  };
 
   /// A conservative fallback plan for drafts that switch languages at clear
   /// punctuation boundaries. Undetermined short passages stay verbatim.
@@ -85,7 +225,9 @@ class LanguageFidelity {
     'ja' => '回答全体を日本語で書いてください。英語に翻訳しないでください。',
     'ur' => 'پورا جواب اردو میں لکھیں۔ انگریزی میں ترجمہ نہ کریں۔',
     _ =>
-      'Write the entire rewrite in the source language (ISO code $code). Do not translate it.',
+      // The guess is weak for short text in less common languages, so don't
+      // name one: a wrong name asks the model for a translation.
+      'Write the entire rewrite in the same language as the draft. Do not translate it.',
   };
 
   static String _passageCue(String code) => switch (code) {
@@ -97,7 +239,7 @@ class LanguageFidelity {
     'ja' => 'Japanese passages: 日本語の部分は日本語のまま書き直してください。',
     'ur' => 'Urdu passages: اردو حصوں کو اردو میں ہی دوبارہ لکھیں۔',
     _ =>
-      'Passages in source language ISO code $code: keep them in that language.',
+      'Keep every other passage in the language it is written in.',
   };
 }
 
@@ -124,31 +266,26 @@ class LanguagePassage {
 }
 
 class LanguageProfile {
-  const LanguageProfile(this.source, this.languages, this.promptCues);
+  const LanguageProfile(
+    this.source,
+    this.languages,
+    this.promptCues, {
+    this.translationRequested = false,
+  });
 
   final String source;
   final Set<String> languages;
   final List<String> promptCues;
 
+  /// The user asked for another language, so [rejects] has nothing to guard.
+  final bool translationRequested;
+
   /// Rejects a clear translation to English or a change of writing script.
   /// Keeps the source visible for the user to retry with another model.
+  ///
+  /// Numbers are not checked here; see [LanguageFidelity.detailsMayHaveChanged].
   bool rejects(String output) {
-    final sourceNumbers = RegExp(
-      r'\d+',
-    ).allMatches(source).map((m) => m.group(0)!).toList();
-    final outputNumbers = RegExp(
-      r'\d+',
-    ).allMatches(output).map((m) => m.group(0)!).toList();
-    if (!_sameItems(sourceNumbers, outputNumbers)) return true;
-
-    // Small models can keep every date and name while silently dropping the
-    // reason for a reschedule. Reject that observed loss when both texts use
-    // an explicit English missed-meeting construction.
-    if (languages.contains('en') &&
-        _missedMeeting.hasMatch(source) &&
-        !_missedMeeting.hasMatch(output)) {
-      return true;
-    }
+    if (translationRequested) return false;
 
     final sourceScripts = <String>{};
     for (final part in LanguageFidelity._parts(source)) {
@@ -197,18 +334,5 @@ class LanguageProfile {
       caseSensitive: false,
     ).allMatches(text);
     return markers.length >= 2;
-  }
-
-  static final RegExp _missedMeeting = RegExp(
-    r"\b(?:(?:can't|cannot|won't|will not|unable to|not able to)\b.{0,35}\b(?:attend|make|come to)\b.{0,20}\bmeeting\b|(?:miss|missing)\b.{0,20}\bmeeting\b)",
-    caseSensitive: false,
-  );
-
-  static bool _sameItems(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
   }
 }

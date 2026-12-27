@@ -142,6 +142,18 @@ void main() {
       await older.close();
     });
 
+    test('a second open does not close the connection already in use', () async {
+      // The text-selection menu starts a second activity, and with it a second
+      // AppDatabase, in the same process.
+      final path = pathFor('shared.db');
+      final first = await AppDatabase(version: 1, migrations: const {})
+          .openAt(path);
+      await AppDatabase(version: 1, migrations: const {}).openAt(path);
+
+      expect(await first.query('history'), isEmpty);
+      await first.close();
+    });
+
     test('a same-version open leaves the file alone', () async {
       final path = pathFor('same.db');
       final first = await AppDatabase(version: 1, migrations: const {})

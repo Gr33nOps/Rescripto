@@ -1,6 +1,8 @@
 package com.rescripto.rescripto
 
+import android.content.ClipboardManager
 import android.content.Intent
+import android.widget.Toast
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -31,13 +33,24 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
 
+    /** The tile was tapped and its clipboard text hasn't been read yet. */
+    private var clipboardRequested = false
+
+    /** Dart has registered its handler, so a push will be received. */
+    private var dartReady = false
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
         val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         ch.setMethodCallHandler { call, result ->
             when (call.method) {
-                "getInitialIntent" -> result.success(extractIncomingText(intent)?.toMap())
+                "getInitialIntent" -> {
+                    result.success(extractIncomingText(intent)?.toMap())
+                    dartReady = true
+                    noteTileRequest(intent)
+                    deliverClipboardIfReady()
+                }
                 "finishProcessText" -> {
                     val text = call.argument<String>("text")
                     setResult(RESULT_OK, Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, text))
@@ -53,8 +66,43 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        noteTileRequest(intent)
+        deliverClipboardIfReady()
         val incoming = extractIncomingText(intent) ?: return
         channel?.invokeMethod("incomingText", incoming.toMap())
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) deliverClipboardIfReady()
+    }
+
+    private fun noteTileRequest(intent: Intent?) {
+        if (intent?.action != ACTION_TILE_REWRITE) return
+        clipboardRequested = true
+        // Android hands the same intent back when it recreates the activity.
+        // Without this, that would load the clipboard again unasked.
+        intent.action = Intent.ACTION_MAIN
+    }
+
+    /**
+     * Android only lets the focused app read the clipboard, so a tile request
+     * waits for both window focus and Dart. Whichever comes last delivers it.
+     */
+    private fun deliverClipboardIfReady() {
+        if (!clipboardRequested || !dartReady || !hasWindowFocus()) return
+        clipboardRequested = false
+        val clip = getSystemService(ClipboardManager::class.java)?.primaryClip
+        val text = if (clip != null && clip.itemCount > 0) {
+            clip.getItemAt(0).coerceToText(this)?.toString()?.trim()
+        } else {
+            null
+        }
+        if (text.isNullOrEmpty()) {
+            Toast.makeText(this, R.string.tile_clipboard_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        channel?.invokeMethod("incomingText", IncomingText(text, "tile", false).toMap())
     }
 
     private data class IncomingText(val text: String, val source: String, val readOnly: Boolean) {
@@ -73,10 +121,6 @@ class MainActivity : FlutterActivity() {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return null
                 IncomingText(text, "share", false)
             }
-            intent.action == ACTION_TILE_REWRITE -> {
-                val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return null
-                IncomingText(text, "tile", false)
-            }
             else -> null
         }
     }
@@ -84,7 +128,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         const val CHANNEL = "com.rescripto.rescripto/system"
 
-        /** Fired by [RescriptoTileService] with the current clipboard text. */
+        /** Fired by [RescriptoTileService] to rewrite the clipboard's text. */
         const val ACTION_TILE_REWRITE = "com.rescripto.rescripto.ACTION_TILE_REWRITE"
     }
 }

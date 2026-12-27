@@ -488,7 +488,10 @@ class _SyncScreenState extends State<SyncScreen> {
 
       await service.restore(
         bundle,
-        RestoreOptions(applyCredentials: preview.containsSecrets),
+        RestoreOptions(
+          applyCredentials: preview.containsSecrets,
+          history: HistoryRestoreStrategy.merge,
+        ),
       );
       if (!context.mounted) return;
       context.read<SettingsController>().refreshFromService();

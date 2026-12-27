@@ -125,7 +125,12 @@ class AppDatabase {
     Database? probe;
     try {
       // No `version:` argument, so sqflite runs neither onCreate nor onUpgrade.
-      probe = await openDatabase(path);
+      //
+      // Its own connection, because sqflite otherwise hands back the one the
+      // app already has open and closing the probe would close that too. The
+      // text-selection menu starts a second activity in the same process, so
+      // this does run while the first one is using the database.
+      probe = await openDatabase(path, singleInstance: false);
       return await probe.getVersion();
     } catch (_) {
       return null;

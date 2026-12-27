@@ -13,6 +13,11 @@ enum HistoryRestoreStrategy {
   /// the cost of duplicates if the same backup is restored twice.
   append,
 
+  /// Inserts only the bundle entries that aren't already here. What sync uses:
+  /// pulling the same copy twice must not duplicate anything, and nothing on
+  /// this device is lost.
+  merge,
+
   /// Local history is cleared first, then the bundle's entries are
   /// inserted. The only strategy that can lose local-only entries — the
   /// preview screen must say so before this is offered as a choice.

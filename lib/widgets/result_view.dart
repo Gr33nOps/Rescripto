@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/app_messenger.dart';
 import '../models/rewrite_result.dart';
+import '../services/language_fidelity.dart';
 
 /// Displays the rewrite result with original/rewritten toggle,
 /// alternatives, copy and share actions.
@@ -172,6 +173,13 @@ class _ResultViewState extends State<ResultView> {
               ),
               const SizedBox(height: 12),
               if (!_showOriginal && outputs.isNotEmpty) ...[
+                if (LanguageFidelity.detailsMayHaveChanged(
+                  widget.result.request.sourceText,
+                  text,
+                )) ...[
+                  const _DetailsChangedNotice(),
+                  const SizedBox(height: 12),
+                ],
                 Text(
                   'Check this against your original before sending. AI can '
                   'change who does what, names, dates or numbers.',
@@ -222,6 +230,35 @@ class _ResultViewState extends State<ResultView> {
   Future<void> _share(String text) async {
     await SharePlus.instance.share(
       ShareParams(text: text, subject: 'Rewritten with Rescripto'),
+    );
+  }
+}
+
+class _DetailsChangedNotice extends StatelessWidget {
+  const _DetailsChangedNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.tertiaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.info_outline, color: scheme.onTertiaryContainer),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'A number, time or detail may have changed. Compare this with '
+              'your original.',
+              style: TextStyle(color: scheme.onTertiaryContainer, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

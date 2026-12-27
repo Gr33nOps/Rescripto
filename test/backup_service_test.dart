@@ -324,6 +324,37 @@ void main() {
       expect(history.map((h) => h.original), containsAll(['local', 'from backup']));
     });
 
+    test('history strategy merge adds only what is missing, however often it runs', () async {
+      final shared = HistoryEntry(id: 0, original: 'shared', rewritten: 'x', toneId: 'casual', createdAt: DateTime(2026, 1, 1));
+      await storage.insertHistory(shared);
+      await storage.insertHistory(
+        HistoryEntry(id: 0, original: 'local', rewritten: 'local', toneId: 'casual', createdAt: DateTime(2026, 1, 2)),
+      );
+      final bundle = BackupBundle(
+        formatVersion: BackupBundle.currentFormatVersion,
+        createdAt: DateTime.now(),
+        appVersion: '1.0.3',
+        dbVersion: AppConstants.dbVersion,
+        history: [
+          shared,
+          HistoryEntry(id: 0, original: 'from server', rewritten: 'x', toneId: 'casual', createdAt: DateTime(2026, 1, 3)),
+        ],
+      );
+
+      for (var i = 0; i < 2; i++) {
+        await backupService.restore(
+          bundle,
+          const RestoreOptions(history: HistoryRestoreStrategy.merge),
+        );
+      }
+
+      final history = await storage.getHistory();
+      expect(
+        history.map((h) => h.original),
+        unorderedEquals(['shared', 'local', 'from server']),
+      );
+    });
+
     test('history strategy replace clears local history before inserting the bundle\'s', () async {
       await storage.insertHistory(
         HistoryEntry(id: 0, original: 'local', rewritten: 'local', toneId: 'casual', createdAt: DateTime.now()),
