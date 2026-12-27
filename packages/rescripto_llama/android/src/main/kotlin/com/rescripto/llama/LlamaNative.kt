@@ -5,10 +5,11 @@ import android.content.Context
 /**
  * JNI surface of `librescripto_llama.so`.
  *
- * Everything except [cancelUpTo] and [cancelAll] must be called from the
- * plugin's single worker thread.
+ * Everything except [cancelUpTo] must be called from the plugin's single
+ * worker thread. The model and the cancelled ids live as long as the process,
+ * so go through [LlamaCoordinator] rather than calling these directly.
  */
-internal object LlamaNative {
+internal object LlamaNative : LlamaCoordinator.Native {
     data class SetupError(val code: String, val message: String)
 
     /** Receives generated text as complete UTF-8 sequences. Called from JNI. */
@@ -46,11 +47,16 @@ internal object LlamaNative {
         return null
     }
 
-    fun cancelUpTo(id: Long) {
-        if (isReady) nativeCancelUpTo(id)
+    override fun load(config: ModelConfig): String? =
+        nativeLoadModel(config.path, config.threads, config.contextSize, config.batchSize)
+
+    override fun unload() {
+        if (isReady) nativeUnloadModel()
     }
 
-    fun cancelAll() = cancelUpTo(Long.MAX_VALUE)
+    override fun cancelUpTo(id: Long) {
+        if (isReady) nativeCancelUpTo(id)
+    }
 
     private fun remember(error: SetupError): SetupError {
         setupError = error
@@ -66,9 +72,9 @@ internal object LlamaNative {
     private external fun nativeInitBackends(libraryDir: String): String?
 
     /** Returns null on success, otherwise a readable reason. */
-    external fun nativeLoadModel(path: String, threads: Int, contextSize: Int, batchSize: Int): String?
+    private external fun nativeLoadModel(path: String, threads: Int, contextSize: Int, batchSize: Int): String?
 
-    external fun nativeUnloadModel()
+    private external fun nativeUnloadModel()
 
     /**
      * Runs one generation to completion, cancellation, or failure. Returns

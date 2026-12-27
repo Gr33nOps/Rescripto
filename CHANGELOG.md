@@ -5,6 +5,17 @@ All notable changes to Rescripto are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.3.4] - 2026-12-28
+
+### Fixed
+
+- On-device rewrites work again after you leave Rescripto and come back.
+  Closing a window, by pressing Back or after using the text selection menu,
+  made every later on-device rewrite end with "The model didn't return any
+  text" until the app was force-stopped.
+- Closing a Rescripto window no longer unloads the model that another open
+  Rescripto window is using.
+
 ## [1.3.3] - 2026-12-28
 
 ### Fixed
@@ -303,6 +314,7 @@ app architecture) predates this changelog. See `git log` or the
 [commit history](https://github.com/Gr33nOps/Rescripto/commits/main) for
 the full record.
 
+[1.3.4]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.3.4
 [1.3.3]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.3.3
 [1.3.2]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.3.2
 [1.3.1]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.3.1

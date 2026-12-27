@@ -1,0 +1,1 @@
+- On-device rewrites work again after you leave Rescripto and come back, or use it from the text selection menu

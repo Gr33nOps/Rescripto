@@ -14,20 +14,19 @@ import java.util.concurrent.Executors
  *
  * Every native call except cancellation runs on one worker thread, in the
  * order Dart made the calls. That single thread is the only locking the
- * native side relies on. Cancellation skips the queue on purpose: it only
- * flips an atomic value that the running generation polls.
+ * native side relies on, so all plugin instances in the process share it.
+ * Cancellation skips the queue on purpose: it only flips an atomic value that
+ * the running generation polls.
  */
 class RescriptoLlamaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private var channel: MethodChannel? = null
     private var appContext: Context? = null
-    private var worker: ExecutorService? = null
+    private var session: LlamaCoordinator.Session? = null
     private val mainThread = Handler(Looper.getMainLooper())
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         appContext = binding.applicationContext
-        worker = Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "rescripto-llama").apply { isDaemon = true }
-        }
+        session = coordinator.openSession()
         channel = MethodChannel(binding.binaryMessenger, "rescripto_llama").also {
             it.setMethodCallHandler(this)
         }
@@ -36,28 +35,25 @@ class RescriptoLlamaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel?.setMethodCallHandler(null)
         channel = null
-        LlamaNative.cancelAll()
-        worker?.let { executor ->
-            executor.execute {
-                if (LlamaNative.isReady) LlamaNative.nativeUnloadModel()
-            }
-            executor.shutdown()
+        session?.let {
+            it.cancelAll()
+            worker.execute { it.unload() }
         }
-        worker = null
+        session = null
         appContext = null
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "loadModel" -> loadModel(call, result)
-            "unloadModel" -> runOnWorker(result) {
-                if (LlamaNative.isReady) LlamaNative.nativeUnloadModel()
+            "unloadModel" -> runOnWorker(result) { session ->
+                session.unload()
                 reply(result, null)
             }
             "generate" -> generate(call, result)
             "cancel" -> {
                 val upToId = call.argument<Number>("upToId")?.toLong() ?: Long.MAX_VALUE
-                LlamaNative.cancelUpTo(upToId)
+                session?.cancelUpTo(upToId)
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -75,7 +71,7 @@ class RescriptoLlamaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         val batchSize = call.argument<Number>("batchSize")?.toInt() ?: 512
         val context = appContext
 
-        runOnWorker(result) {
+        runOnWorker(result) { session ->
             val setupError = if (context == null) {
                 LlamaNative.SetupError("NATIVE_LIBRARY_UNAVAILABLE", "The plugin is not attached.")
             } else {
@@ -85,11 +81,13 @@ class RescriptoLlamaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 reply(result, failure(setupError.code, setupError.message))
                 return@runOnWorker
             }
-            val loadError = LlamaNative.nativeLoadModel(
-                path,
-                threads.coerceIn(1, 16),
-                contextSize.coerceAtLeast(256),
-                batchSize.coerceIn(32, 4096),
+            val loadError = session.load(
+                ModelConfig(
+                    path = path,
+                    threads = threads.coerceIn(1, 16),
+                    contextSize = contextSize.coerceAtLeast(256),
+                    batchSize = batchSize.coerceIn(32, 4096),
+                ),
             )
             reply(
                 result,
@@ -112,26 +110,24 @@ class RescriptoLlamaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         val maxTokens = call.argument<Number>("maxTokens")?.toInt() ?: 512
         val stops = call.argument<List<String>>("stopSequences")?.toTypedArray() ?: emptyArray()
 
-        val executor = worker
-        if (executor == null) {
+        val session = this.session
+        if (session == null) {
             result.error("NATIVE_LIBRARY_UNAVAILABLE", "The plugin is not attached.", null)
             return
         }
         // Acknowledge straight away; text, completion and errors all arrive
         // as separate calls tagged with this id.
         result.success(null)
-        executor.execute {
-            if (!LlamaNative.isReady) {
-                send("onError", mapOf("id" to id, "code" to "MODEL_NOT_LOADED", "message" to "No model is loaded."))
-                return@execute
-            }
+        worker.execute {
             val sink = LlamaNative.TextSink { bytes ->
                 send("onText", mapOf("id" to id, "text" to String(bytes, Charsets.UTF_8)))
             }
             val error = try {
-                LlamaNative.nativeGenerate(
-                    id, prompt, temperature, topP, topK, repeatPenalty, maxTokens, stops, sink,
-                )
+                session.generate(id) { nativeId ->
+                    LlamaNative.nativeGenerate(
+                        nativeId, prompt, temperature, topP, topK, repeatPenalty, maxTokens, stops, sink,
+                    )
+                }
             } catch (t: Throwable) {
                 "GENERATION_FAILED|${t.message ?: t.javaClass.simpleName}"
             }
@@ -145,15 +141,15 @@ class RescriptoLlamaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
     }
 
-    private fun runOnWorker(result: MethodChannel.Result, body: () -> Unit) {
-        val executor = worker
-        if (executor == null) {
+    private fun runOnWorker(result: MethodChannel.Result, body: (LlamaCoordinator.Session) -> Unit) {
+        val session = this.session
+        if (session == null) {
             result.error("NATIVE_LIBRARY_UNAVAILABLE", "The plugin is not attached.", null)
             return
         }
-        executor.execute {
+        worker.execute {
             try {
-                body()
+                body(session)
             } catch (t: Throwable) {
                 mainThread.post {
                     result.error("NATIVE_FAILURE", t.message ?: t.javaClass.simpleName, null)
@@ -172,4 +168,11 @@ class RescriptoLlamaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     private fun failure(code: String, message: String) =
         mapOf("ok" to false, "code" to code, "message" to message)
+
+    private companion object {
+        val worker: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "rescripto-llama").apply { isDaemon = true }
+        }
+        val coordinator = LlamaCoordinator(LlamaNative)
+    }
 }

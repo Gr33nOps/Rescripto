@@ -43,6 +43,7 @@ android {
 
     sourceSets {
         main.java.srcDirs += "src/main/kotlin"
+        test.java.srcDirs += "src/test/kotlin"
     }
 
     defaultConfig {
@@ -66,4 +67,8 @@ android {
             version "3.22.1"
         }
     }
+}
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
 }
