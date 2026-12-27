@@ -82,6 +82,10 @@ jobs:
           flutter analyze lib
           flutter test
 
+      - name: Test rescripto_llama's Kotlin code
+        working-directory: android
+        run: ./gradlew :rescripto_llama:testDebugUnitTest
+
       - name: Lint Android debug build
         # AGP does not verify a manifest-declared class (an <activity> or
         # <service> name) against the compiled classpath. That only fails
