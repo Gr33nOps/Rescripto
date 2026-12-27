@@ -5,6 +5,13 @@ All notable changes to Rescripto are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Short English messages are rewritten on the device much faster. When the
+  model hands an English draft back unchanged, the second try is faster too.
+
 ## [1.3.4] - 2026-12-28
 
 ### Fixed

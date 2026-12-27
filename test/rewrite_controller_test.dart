@@ -338,6 +338,44 @@ void main() {
       expect(result.primary.text, 'Please rewrite this.');
     });
 
+    test('a short English draft uses the compact prompt, on the retry too', () async {
+      // Reading the full prompt takes a phone minutes.
+      controller.setSource('please bring the keys');
+      final future = controller.rewrite();
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        localEngine.lastRequest!.prompt.system,
+        startsWith('Rewrite the entire English draft.'),
+      );
+      localEngine.lastHandle!.complete(
+        const RewriteOutput(text: 'please bring the keys'),
+      );
+
+      await Future<void>.delayed(Duration.zero);
+      final retry = localEngine.lastRequest!.prompt.system;
+      expect(retry, startsWith('Rewrite the entire English draft.'));
+      expect(retry, contains('returned the draft unchanged'));
+      localEngine.lastHandle!.complete(
+        const RewriteOutput(text: 'Could you please bring the keys?'),
+      );
+
+      expect((await future).primary.text, 'Could you please bring the keys?');
+    });
+
+    test('a short draft in another language keeps the full prompt', () async {
+      controller.setSource('hasta luego amigo');
+      final future = controller.rewrite();
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        localEngine.lastRequest!.prompt.system,
+        contains('LANGUAGE CHECK'),
+      );
+      localEngine.lastHandle!.complete(
+        const RewriteOutput(text: 'Hasta luego, amigo.'),
+      );
+      await future;
+    });
+
     test('light polish keeps an unchanged draft without retrying', () async {
       controller.setIntensity(RewriteIntensity.light);
       final future = controller.rewrite();

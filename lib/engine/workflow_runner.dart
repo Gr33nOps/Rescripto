@@ -163,15 +163,14 @@ class WorkflowRunner extends ChangeNotifier {
     }) async {
       final useCompactEnglish =
           step.target.engineId == 'local.llama' &&
-          languageProfile.languages.length == 1 &&
-          languageProfile.languages.single == 'en' &&
-          !strictRetry &&
-          !unchangedRetry;
+          languageProfile.isEnglish &&
+          !strictRetry;
       final prompt = useCompactEnglish
           ? PromptBuilder.buildEnglish(
               request,
               tone: tone,
               audienceLabels: audienceLabels,
+              unchangedRetry: unchangedRetry,
             )
           : PromptBuilder.build(
               request,

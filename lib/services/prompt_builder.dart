@@ -78,10 +78,14 @@ class PromptBuilder {
   /// as wholly English. Never route mixed or uncertain-language drafts here.
   /// Kept separate from [build] so an English device experiment cannot change
   /// the multilingual prompt. The caller still validates generated output.
+  ///
+  /// It is also what keeps local rewrites fast: a phone can take over a
+  /// minute just to read [build]'s prompt, which is four times as long.
   static PromptSpec buildEnglish(
     RewriteRequest request, {
     required TonePreset tone,
     List<String> audienceLabels = const [],
+    bool unchangedRetry = false,
   }) {
     final strength = switch (request.intensity) {
       RewriteIntensity.light =>
@@ -136,6 +140,9 @@ class PromptBuilder {
         'upload failed twice. Could I send them tomorrow?" '
         'Rewrite only the actual draft below.',
       );
+    }
+    if (unchangedRetry) {
+      buffer.writeln(_unchangedReminder);
     }
     if (request.variantCount > 1) {
       buffer.writeln(
@@ -211,14 +218,20 @@ class PromptBuilder {
   /// ignoring surrounding and repeated whitespace.
   ///
   /// Small on-device models do this when a prompt leans hard on "don't
-  /// change the meaning". Callers retry once with [build]'s
-  /// `unchangedRetry`, except at light intensity, where a draft that is
-  /// already correct can fairly come back the same.
+  /// change the meaning". Callers retry once with `unchangedRetry`, except at
+  /// light intensity, where a draft that is already correct can fairly come
+  /// back the same.
   static bool returnedDraftUnchanged(List<String> variants, String source) {
     if (variants.length != 1) return false;
     String squash(String s) => s.trim().replaceAll(RegExp(r'\s+'), ' ');
     return squash(variants.first) == squash(source);
   }
+
+  static const String _unchangedReminder =
+      'IMPORTANT: A previous attempt returned the draft unchanged. Rewrite '
+      'its phrasing now in the requested tone. Changing only capitalization '
+      'or punctuation is insufficient. Keep the meaning, language and '
+      'protected details.';
 
   /// Wraps [text] in the [textStart]/[textEnd] fence.
   ///
@@ -410,9 +423,7 @@ class PromptBuilder {
     }
     if (unchangedRetry) {
       buffer.writeln('');
-      buffer.writeln(
-        "IMPORTANT: A previous attempt returned the draft unchanged. Rewrite its phrasing now in the requested tone. Changing only capitalization or punctuation is insufficient. Keep the meaning, language and protected details.",
-      );
+      buffer.writeln(_unchangedReminder);
     }
 
     buffer
