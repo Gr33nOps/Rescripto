@@ -56,6 +56,18 @@ void main() {
       }
     });
 
+    test('the unchanged-draft retry stays compact', () {
+      final first = PromptBuilder.buildEnglish(request, tone: tone);
+      final retry = PromptBuilder.buildEnglish(
+        request,
+        tone: tone,
+        unchangedRetry: true,
+      );
+      expect(first.system, isNot(contains('returned the draft unchanged')));
+      expect(retry.system, contains('returned the draft unchanged'));
+      expect(retry.system.length, lessThan(1700));
+    });
+
     test('compact variants remain compatible with the output parser', () {
       final single = PromptBuilder.buildEnglish(request, tone: tone);
       final multiple = PromptBuilder.buildEnglish(

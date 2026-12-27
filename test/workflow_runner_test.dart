@@ -315,6 +315,32 @@ void main() {
         expect(await future, 'A rough draft.');
       });
 
+      test('a short English step uses the compact prompt, on the retry too', () async {
+        final future = runner.run(
+          oneStepWorkflow(intensity: RewriteIntensity.moderate),
+          'please bring the keys',
+        );
+
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          localEngine.lastRequest!.prompt.system,
+          startsWith('Rewrite the entire English draft.'),
+        );
+        localEngine.lastHandle!.complete(
+          const RewriteOutput(text: 'please bring the keys'),
+        );
+
+        await Future<void>.delayed(Duration.zero);
+        final retry = localEngine.lastRequest!.prompt.system;
+        expect(retry, startsWith('Rewrite the entire English draft.'));
+        expect(retry, contains('returned the draft unchanged'));
+        localEngine.lastHandle!.complete(
+          const RewriteOutput(text: 'Could you bring the keys?'),
+        );
+
+        expect(await future, 'Could you bring the keys?');
+      });
+
       test('if the retry is unchanged too, the text is kept instead of failing', () async {
         final future = runner.run(
           oneStepWorkflow(intensity: RewriteIntensity.moderate),

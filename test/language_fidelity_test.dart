@@ -252,6 +252,43 @@ void main() {
     expect(withInstruction('Keep it short').rejects(english), isTrue);
   });
 
+  test('short drafts count as English only when that is clear', () {
+    for (final draft in [
+      'please bring the keys',
+      'see you later',
+      'on my way now',
+      'pls call me back soon',
+      'gonna be late sorry',
+      'I can’t come today',
+    ]) {
+      expect(LanguageFidelity.inspect(draft).isEnglish, isTrue, reason: draft);
+    }
+    for (final draft in [
+      'bis morgen',
+      'hasta luego amigo',
+      'merci beaucoup',
+      'kal milte hain',
+      'week of weekend',
+      'ik kom later',
+      'was ist los',
+      'see you mañana',
+      'see you later دوست',
+      '明日は休み',
+      'ok',
+      '',
+    ]) {
+      expect(LanguageFidelity.inspect(draft).isEnglish, isFalse, reason: draft);
+    }
+  });
+
+  test('a short draft to translate keeps the prompt that can translate', () {
+    final profile = LanguageFidelity.inspect(
+      'see you later',
+      instructions: ['Translate to German'],
+    );
+    expect(profile.isEnglish, isFalse);
+  });
+
   test('ambiguous short text is not assigned a guessed language', () {
     final profile = LanguageFidelity.inspect('Hi Maria');
     expect(profile.languages, isEmpty);

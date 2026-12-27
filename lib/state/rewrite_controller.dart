@@ -353,10 +353,8 @@ class RewriteController extends ChangeNotifier {
       }) async {
         final useCompactEnglish =
             target.engineId == 'local.llama' &&
-            languageProfile.languages.length == 1 &&
-            languageProfile.languages.single == 'en' &&
-            !strictRetry &&
-            !unchangedRetry;
+            languageProfile.isEnglish &&
+            !strictRetry;
         final prompt =
             passagePrompt ??
             (useCompactEnglish
@@ -364,6 +362,7 @@ class RewriteController extends ChangeNotifier {
                     request,
                     tone: tone,
                     audienceLabels: audienceLabels,
+                    unchangedRetry: unchangedRetry,
                   )
                 : PromptBuilder.build(
                     request,

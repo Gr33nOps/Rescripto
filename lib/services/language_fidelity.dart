@@ -147,6 +147,31 @@ class LanguageFidelity {
     return distinct >= 2 && (distinct + shared) * 2 >= words.length;
   }
 
+  /// Whether a draft too short for the detector is clearly English.
+  ///
+  /// Stricter than [_readsAsEnglish], because a few words say little: three
+  /// in four must be English words, and none may use accented or non-Latin
+  /// letters.
+  static bool _isShortEnglish(String text) {
+    final plain = _plainApostrophes(text.toLowerCase());
+    if (_nonEnglishLetter.hasMatch(plain)) return false;
+    final words = RegExp(r"[a-z]+(?:'[a-z]+)?")
+        .allMatches(plain)
+        .map((m) => m.group(0)!)
+        .toList();
+    final distinct = words
+        .where((w) => _englishWords.contains(w) || _contraction.hasMatch(w))
+        .toList();
+    final shared = words.where(_sharedWords.contains).length;
+    return distinct.toSet().length >= 2 &&
+        (distinct.length + shared) * 4 >= words.length * 3;
+  }
+
+  static final RegExp _nonEnglishLetter = RegExp(
+    r'(?![a-z])\p{L}',
+    unicode: true,
+  );
+
   static final RegExp _contraction = RegExp(r"(?:n't|'(?:ll|re|ve|m|d))$");
 
   static final Set<String> _englishWords =
@@ -279,6 +304,14 @@ class LanguageProfile {
 
   /// The user asked for another language, so [rejects] has nothing to guard.
   final bool translationRequested;
+
+  /// Whether the whole draft is English, so the compact English prompt fits.
+  ///
+  /// Also true for short drafts that [languages] leaves undetermined. That
+  /// only picks the prompt; [rejects] still treats them as undetermined.
+  bool get isEnglish => languages.isEmpty
+      ? !translationRequested && LanguageFidelity._isShortEnglish(source)
+      : languages.length == 1 && languages.single == 'en';
 
   /// Rejects a clear translation to English or a change of writing script.
   /// Keeps the source visible for the user to retry with another model.
