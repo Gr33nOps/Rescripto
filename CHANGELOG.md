@@ -25,6 +25,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
   later rewrites from being saved to History.
 - Applying the server's copy in WebDAV sync now restores rewrite history too,
   without duplicating entries already on the phone.
+- The clock and battery icons in the status bar are visible in the light theme.
 
 ## [1.3.2] - 2026-10-27
 
@@ -302,6 +303,8 @@ app architecture) predates this changelog. See `git log` or the
 [commit history](https://github.com/Gr33nOps/Rescripto/commits/main) for
 the full record.
 
+[1.3.3]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.3.3
+[1.3.2]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.3.2
 [1.3.1]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.3.1
 [1.3.0]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.3.0
 [1.2.10]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.2.10
