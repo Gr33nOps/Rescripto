@@ -175,42 +175,44 @@ class LanguageFidelity {
   static final RegExp _contraction = RegExp(r"(?:n't|'(?:ll|re|ve|m|d))$");
 
   static final Set<String> _englishWords =
-      ('the and you your yours that this these those there their they them '
-              'with from have has had having would could should will shall '
-              'might must been being were are because about which what when '
-              'where why how who whose while after before again always never '
-              'every each other another some any many much more most than then '
-              'very really just only even still already also too yet our ours '
-              'its his her she him myself yourself himself themselves '
-              'hey hello thanks thank please sorry yes yeah okay '
-              'can cannot do does did done doing get got getting give gave '
-              'given go going gone went come coming came make made making take '
-              'took taking send sent sending meet met know knew known think '
-              'thought want wanted need needed like liked look looking see saw '
-              'seen say said says tell told ask asked asking let lets help '
+      ('the and you your yours that this these those there their they '
+              'them with from has having would could should shall might must '
+              'being were are because about which what when where why how who '
+              'whose while after before again always never every each other '
+              'another some any many much more most than then very really '
+              'just only even still already too yet our ours its his she him '
+              'myself yourself himself themselves hey hello thanks thank '
+              'please sorry yes yeah okay can cannot do does did done doing '
+              'get got getting gave given go going gone went come coming came '
+              'make made making take took taking sent sending meet know knew '
+              'known think thought wanted need needed like liked look looking '
+              'see saw seen say said says tell told ask asked asking let lets '
               'helped work working worked call called calling talk talking '
               'move moved pay paid buy bought bring brought find found check '
               'checked finish finished start started leave leaving left keep '
               'kept try trying tried use used wait waiting change changed '
               'today tomorrow yesterday tonight morning afternoon evening '
-              'week weeks month months year years day days time hour hours '
-              'minutes monday tuesday wednesday thursday friday saturday '
-              'sunday next last first soon late early later now '
-              'good great nice bad new old big small right wrong sure free '
-              'happy able ready busy people person team house home office '
-              'school money car dinner lunch food meeting report file email '
-              'message question questions answer problem thing things something '
-              'anything nothing everything someone anyone everyone '
-              'one two three four five six seven eight nine ten '
-              'not for but out up down off over under into through back here '
-              'if of to at by my it be as')
+              'month months year years day days hour hours minutes monday '
+              'tuesday wednesday thursday friday saturday sunday next first '
+              'soon late early later now good great nice bad new old big '
+              'small right wrong sure free happy able ready busy people '
+              'person team house home office money car dinner lunch food '
+              'meeting report file email message question questions answer '
+              'problem thing things something anything nothing everything '
+              'someone anyone everyone one two three four five six seven '
+              'eight nine ten not but out up down off into through back here '
+              'if to by my it be as')
           .split(' ')
           .toSet();
 
-  /// English words that Dutch, German, French and others also use.
+  /// English words that Dutch, Danish, German, French and others also use.
+  ///
+  /// They can support a guess of English but never make one.
   static const _sharedWords = {
-    'a', 'all', 'am', 'an', 'hi', 'i', 'in', 'is', 'me', 'no', 'ok', 'on', //
-    'or', 'so', 'us', 'was', 'we',
+    'a', 'all', 'also', 'am', 'an', 'at', 'been', 'for', 'give', 'had', //
+    'have', 'help', 'her', 'hi', 'i', 'in', 'is', 'last', 'me', 'met',
+    'no', 'of', 'ok', 'on', 'or', 'over', 'school', 'send', 'so',
+    'time', 'under', 'us', 'want', 'was', 'we', 'week', 'weeks', 'will',
   };
 
   /// A conservative fallback plan for drafts that switch languages at clear

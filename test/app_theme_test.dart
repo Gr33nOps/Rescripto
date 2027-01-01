@@ -12,7 +12,10 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(theme: theme, home: Scaffold(appBar: AppBar())),
       );
-      expect(SystemChrome.latestStyle?.statusBarIconBrightness, icons);
+      final style = SystemChrome.latestStyle;
+      expect(style?.statusBarIconBrightness, icons);
+      expect(style?.systemNavigationBarIconBrightness, icons);
+      expect(style?.systemNavigationBarContrastEnforced, isFalse);
     });
   }
 }

@@ -22,8 +22,8 @@ class RewriteControls extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SectionLabel(label: 'Intensity'),
-        const SizedBox(height: 6),
+        _SectionLabel(label: 'How much to change'),
+        const SizedBox(height: 8),
         SizedBox(
           width: double.infinity,
           child: Semantics(
@@ -47,15 +47,17 @@ class RewriteControls extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Text(
           'For a stronger change in tone, try Full rewrite. Small models may '
           'make subtler changes.',
-          style: Theme.of(context).textTheme.bodySmall,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 24),
         _SectionLabel(label: 'Length'),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         SizedBox(
           width: double.infinity,
           child: Semantics(
@@ -93,12 +95,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.centerLeft,
-      child: Text(
-        label,
-        style: Theme.of(
-          context,
-        ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-      ),
+      child: Text(label, style: Theme.of(context).textTheme.labelLarge),
     );
   }
 }

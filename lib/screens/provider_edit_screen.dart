@@ -12,6 +12,7 @@ import '../services/credentials/credential_store.dart';
 import '../services/network/network_guard.dart';
 import '../services/providers/provider_connection_tester.dart';
 import '../services/providers/provider_registry.dart';
+import '../widgets/page_parts.dart';
 
 /// Add or edit one configured provider.
 ///
@@ -109,16 +110,13 @@ class _ProviderEditScreenState extends State<ProviderEditScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
             Semantics(
               identifier: 'provider_edit_name',
               child: TextField(
                 controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Display name',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: const InputDecoration(labelText: 'Display name'),
               ),
             ),
             const SizedBox(height: 16),
@@ -130,7 +128,6 @@ class _ProviderEditScreenState extends State<ProviderEditScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Base URL',
                     hintText: 'http://localhost:11434/v1',
-                    border: OutlineInputBorder(),
                   ),
                   keyboardType: TextInputType.url,
                 ),
@@ -156,12 +153,11 @@ class _ProviderEditScreenState extends State<ProviderEditScreen> {
                       ? 'API key'
                       : 'API key (optional)',
                   hintText: _hasStoredKey
-                      ? '•••• configured · type to replace'
+                      ? 'Key saved · type to replace'
                       : 'Paste your API key',
                   helperText: !isNew && _keyController.text.trim().isNotEmpty
                       ? 'Save before testing this new key.'
                       : null,
-                  border: const OutlineInputBorder(),
                   suffixIcon: _hasStoredKey
                       ? Semantics(
                           identifier: 'provider_edit_remove_key',
@@ -214,7 +210,6 @@ class _ProviderEditScreenState extends State<ProviderEditScreen> {
                       : 'Built in: ${_preset.knownModels.join(', ')}. Add '
                             'others separated by commas.',
                   helperMaxLines: 3,
-                  border: const OutlineInputBorder(),
                 ),
               ),
             ),
@@ -224,11 +219,7 @@ class _ProviderEditScreenState extends State<ProviderEditScreen> {
               child: FilledButton.icon(
                 onPressed: _saving ? null : _save,
                 icon: _saving
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const ButtonSpinner()
                     : const Icon(Icons.save_outlined),
                 label: Text(isNew ? 'Add provider' : 'Save'),
               ),
@@ -239,11 +230,7 @@ class _ProviderEditScreenState extends State<ProviderEditScreen> {
               child: OutlinedButton.icon(
                 onPressed: _testing ? null : _testConnection,
                 icon: _testing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const ButtonSpinner()
                     : const Icon(Icons.wifi_tethering_outlined),
                 label: const Text('Test connection'),
               ),
@@ -456,10 +443,7 @@ class _ReadOnlyField extends StatelessWidget {
     return TextField(
       controller: TextEditingController(text: value),
       readOnly: true,
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
-      ),
+      decoration: InputDecoration(labelText: label),
     );
   }
 }

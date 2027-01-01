@@ -6,6 +6,7 @@ import '../core/app_routes.dart';
 import '../services/network/network_feature.dart';
 import '../services/network/network_policy.dart';
 import '../services/panic_service.dart';
+import '../widgets/page_parts.dart';
 import '../widgets/settings_tiles.dart';
 
 /// Kill switch, per-feature network access, and the panic button.
@@ -22,85 +23,57 @@ class PrivacyScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final policy = context.watch<NetworkPolicy>();
-    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Privacy & network')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 104),
+          padding: const EdgeInsets.only(bottom: 32),
           children: [
-            Card(
-              color: scheme.errorContainer,
-              child: Semantics(
-                identifier: 'privacy_kill_switch',
-                child: SwitchListTile(
-                  secondary: Icon(
-                    Icons.power_settings_new,
-                    color: scheme.onErrorContainer,
-                  ),
-                  title: Text(
-                    'Network kill switch',
-                    style: TextStyle(
-                      color: scheme.onErrorContainer,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  subtitle: Text(
-                    'Block all network access from Rescripto.',
-                    style: TextStyle(color: scheme.onErrorContainer),
-                  ),
-                  value: policy.killSwitch,
-                  onChanged: policy.setKillSwitch,
+            Semantics(
+              identifier: 'privacy_kill_switch',
+              child: SwitchListTile(
+                secondary: const Icon(Icons.power_settings_new),
+                title: const Text('Network kill switch'),
+                subtitle: const Text(
+                  'Block all network access from Rescripto.',
                 ),
+                value: policy.killSwitch,
+                onChanged: policy.setKillSwitch,
               ),
             ),
-            const SizedBox(height: 20),
             const SectionTitle('What can reach the network'),
-            Card(
-              child: Column(
-                children: [
-                  for (final feature in _FeatureSwitch.shown) ...[
-                    _FeatureSwitch(feature: feature, policy: policy),
-                    if (feature != _FeatureSwitch.shown.last)
-                      const Divider(height: 1),
-                  ],
-                ],
-              ),
+            RowGroup(
+              children: [
+                for (final feature in _FeatureSwitch.shown)
+                  _FeatureSwitch(feature: feature, policy: policy),
+              ],
             ),
-            const SizedBox(height: 20),
-            Card(
-              child: Semantics(
-                identifier: 'privacy_network_log_tile',
-                child: ListTile(
-                  leading: const Icon(Icons.receipt_long_outlined),
-                  title: const Text('Network log'),
-                  subtitle: const Text(
-                    'See what left the device and what was blocked',
+            const SectionTitle('Check and lock down'),
+            RowGroup(
+              children: [
+                Semantics(
+                  identifier: 'privacy_network_log_tile',
+                  child: NavTile(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'Network log',
+                    subtitle: 'See what left the device and what was blocked',
+                    onTap: () =>
+                        Navigator.of(context).pushNamed(AppRoutes.networkLog),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () =>
-                      Navigator.of(context).pushNamed(AppRoutes.networkLog),
                 ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            const SectionTitle('Emergency controls'),
-            Card(
-              child: Semantics(
-                identifier: 'privacy_panic_button',
-                child: ListTile(
-                  leading: Icon(
-                    Icons.warning_amber_outlined,
-                    color: scheme.error,
+                Semantics(
+                  identifier: 'privacy_panic_button',
+                  child: ListTile(
+                    leading: const Icon(Icons.warning_amber_outlined),
+                    title: const Text('Lock down Rescripto'),
+                    subtitle: const Text(
+                      'Stop network access and delete saved API keys',
+                    ),
+                    onTap: () => _confirmPanic(context),
                   ),
-                  title: const Text('Lock down Rescripto'),
-                  subtitle: const Text(
-                    'Stop network access and delete saved API keys',
-                  ),
-                  onTap: () => _confirmPanic(context),
                 ),
-              ),
+              ],
             ),
           ],
         ),
@@ -129,15 +102,7 @@ class PrivacyScreen extends StatelessWidget {
           ),
           Semantics(
             identifier: 'privacy_panic_confirm',
-            child: FilledButton.tonal(
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(
-                  dialogContext,
-                ).colorScheme.errorContainer,
-                foregroundColor: Theme.of(
-                  dialogContext,
-                ).colorScheme.onErrorContainer,
-              ),
+            child: FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Lock down'),
             ),

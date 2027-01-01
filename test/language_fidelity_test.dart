@@ -237,6 +237,19 @@ void main() {
     );
   });
 
+  test('Danish and Dutch that borrow English-looking words are not English', () {
+    for (final draft in [
+      'kan du komme over for at give mig den her',
+      'ik had school want het was week 3',
+      'ik had school want',
+      'we had over week',
+    ]) {
+      final profile = LanguageFidelity.inspect(draft);
+      expect(profile.languages, isNot(contains('en')), reason: draft);
+      expect(profile.isEnglish, isFalse, reason: draft);
+    }
+  });
+
   test('a translation the user asked for is kept', () {
     const draft = 'hallo, ich komme morgen nicht ins Büro weil mein Zug ausfällt';
     const english =

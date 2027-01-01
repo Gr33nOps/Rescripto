@@ -13,6 +13,7 @@ import '../../services/sync/sync_service.dart';
 import '../../services/sync/webdav_exception.dart';
 import '../../services/sync/webdav_sync_conflict_exception.dart';
 import '../../state/settings_controller.dart';
+import '../../widgets/page_parts.dart';
 
 /// WebDAV/Nextcloud sync: server setup, per-section selection, and a
 /// manual push/pull with a visible prompt whenever the server is ahead of
@@ -61,7 +62,7 @@ class _SyncScreenState extends State<SyncScreen> {
       appBar: AppBar(title: const Text('WebDAV sync')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
             Text(
               'Sync one encrypted backup to a WebDAV server such as Nextcloud '
@@ -79,7 +80,6 @@ class _SyncScreenState extends State<SyncScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Server URL',
                   hintText: 'https://cloud.example.com/remote.php/dav/files/me',
-                  border: OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.url,
               ),
@@ -89,10 +89,7 @@ class _SyncScreenState extends State<SyncScreen> {
               identifier: 'sync_username_input',
               child: TextField(
                 controller: _usernameController,
-                decoration: const InputDecoration(
-                  labelText: 'Username',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: const InputDecoration(labelText: 'Username'),
               ),
             ),
             const SizedBox(height: 12),
@@ -120,19 +117,13 @@ class _SyncScreenState extends State<SyncScreen> {
                 OutlinedButton.icon(
                   onPressed: _testing ? null : () => _testConnection(context),
                   icon: _testing
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const ButtonSpinner()
                       : const Icon(Icons.wifi_tethering_outlined),
                   label: const Text('Test connection'),
                 ),
               ],
             ),
-            const SizedBox(height: 24),
-            const Divider(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 32),
             Text(
               'What to sync',
               style: Theme.of(context).textTheme.titleMedium,
@@ -189,44 +180,18 @@ class _SyncScreenState extends State<SyncScreen> {
                 subtitle: 'Sends your API keys to the server, encrypted.',
               ),
             ),
-            const SizedBox(height: 24),
-            const Divider(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 32),
             if (_remoteNewerThan != null) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: scheme.tertiaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.cloud_sync_outlined,
-                      color: scheme.onTertiaryContainer,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'The server has a newer copy (${formatDateTime(_remoteNewerThan!)}).',
-                            style: TextStyle(color: scheme.onTertiaryContainer),
-                          ),
-                          const SizedBox(height: 8),
-                          Semantics(
-                            identifier: 'sync_review_apply_button',
-                            child: FilledButton(
-                              onPressed: _busy ? null : () => _pull(context),
-                              child: const Text('Review and apply'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+              Notice(
+                icon: Icons.cloud_sync_outlined,
+                text:
+                    'The server has a newer copy (${formatDateTime(_remoteNewerThan!)}).',
+                action: Semantics(
+                  identifier: 'sync_review_apply_button',
+                  child: FilledButton(
+                    onPressed: _busy ? null : () => _pull(context),
+                    child: const Text('Review and apply'),
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -236,11 +201,7 @@ class _SyncScreenState extends State<SyncScreen> {
               child: FilledButton.icon(
                 onPressed: (!configured || _busy) ? null : () => _push(context),
                 icon: _busy
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const ButtonSpinner()
                     : const Icon(Icons.cloud_upload_outlined),
                 label: Text(_busy ? 'Working…' : 'Sync now'),
               ),

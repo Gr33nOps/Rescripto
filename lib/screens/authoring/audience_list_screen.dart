@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_theme.dart';
 import '../../models/audience_tag.dart';
 import '../../services/config_store.dart';
 import 'audience_editor_screen.dart';
+import '../../widgets/page_parts.dart';
 
 /// Manage audiences: reorder, edit, remove, add, and bring back a hidden
 /// built-in. Mirrors `tone_list_screen.dart`.
@@ -46,34 +48,58 @@ class _AudienceListScreenState extends State<AudienceListScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+          padding: const EdgeInsets.only(bottom: 96),
           children: [
-            ReorderableListView(
+            const PageNote(
+              'Pick one in Pro mode and the rewrite is written with that '
+              'reader in mind.',
+            ),
+            ReorderableListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               onReorderItem: (oldIndex, newIndex) =>
                   _reorder(context, audiences, oldIndex, newIndex),
-              children: [
-                for (final audience in audiences)
-                  Padding(
-                    key: ValueKey(audience.id),
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Semantics(
+              itemCount: audiences.length,
+              itemBuilder: (context, index) {
+                final audience = audiences[index];
+                return Column(
+                  key: ValueKey(audience.id),
+                  children: [
+                    Semantics(
                       identifier: 'audience_list_item_${audience.id}',
-                      child: Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.groups_outlined),
-                          title: Text(audience.label),
-                          trailing: const Icon(Icons.drag_handle),
-                          onTap: () => _openEditor(context, audience),
+                      child: ListTile(
+                        title: Text(audience.label),
+
+                        trailing: ReorderableDragStartListener(
+                          index: index,
+                          child: const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: Icon(
+                              Icons.drag_handle,
+                              semanticLabel: 'Drag to reorder',
+                            ),
+                          ),
                         ),
+                        contentPadding: const EdgeInsets.only(
+                          left: AppTheme.margin,
+                          right: 8,
+                        ),
+                        onTap: () => _openEditor(context, audience),
                       ),
                     ),
-                  ),
-              ],
+                    const Divider(
+                      indent: AppTheme.margin,
+                      endIndent: AppTheme.margin,
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 16),
-            _HiddenAudiencesSection(hidden: _hidden, onRestored: _refreshHidden),
+            _HiddenAudiencesSection(
+              hidden: _hidden,
+              onRestored: _refreshHidden,
+            ),
           ],
         ),
       ),
@@ -82,7 +108,9 @@ class _AudienceListScreenState extends State<AudienceListScreen> {
 
   Future<void> _openEditor(BuildContext context, AudienceTag? audience) async {
     await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => AudienceEditorScreen(existing: audience)),
+      MaterialPageRoute(
+        builder: (_) => AudienceEditorScreen(existing: audience),
+      ),
     );
     _refreshHidden();
   }
@@ -101,7 +129,10 @@ class _AudienceListScreenState extends State<AudienceListScreen> {
 }
 
 class _HiddenAudiencesSection extends StatelessWidget {
-  const _HiddenAudiencesSection({required this.hidden, required this.onRestored});
+  const _HiddenAudiencesSection({
+    required this.hidden,
+    required this.onRestored,
+  });
 
   final Future<List<AudienceTag>> hidden;
   final VoidCallback onRestored;
@@ -115,17 +146,17 @@ class _HiddenAudiencesSection extends StatelessWidget {
         if (audiences.isEmpty) return const SizedBox.shrink();
         return ExpansionTile(
           title: Text('Hidden audiences (${audiences.length})'),
-          tilePadding: EdgeInsets.zero,
           children: [
             for (final audience in audiences)
               ListTile(
-                leading: const Icon(Icons.groups_outlined),
                 title: Text(audience.label),
                 trailing: Semantics(
                   identifier: 'audience_list_restore_${audience.id}',
                   child: TextButton(
                     onPressed: () async {
-                      await context.read<ConfigStore>().resetAudienceToDefault(audience.id);
+                      await context.read<ConfigStore>().resetAudienceToDefault(
+                        audience.id,
+                      );
                       onRestored();
                     },
                     child: const Text('Restore'),

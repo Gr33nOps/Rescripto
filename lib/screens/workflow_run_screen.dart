@@ -13,6 +13,7 @@ import '../models/rewrite_result.dart';
 import '../models/workflow_definition.dart';
 import '../services/config_store.dart';
 import '../widgets/result_view.dart';
+import '../widgets/page_parts.dart';
 
 /// Runs one [WorkflowDefinition] against user-entered text, showing live
 /// per-step progress and the final result.
@@ -58,7 +59,7 @@ class _WorkflowRunScreenState extends State<WorkflowRunScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
             Semantics(
               identifier: 'workflow_run_input',
@@ -69,7 +70,6 @@ class _WorkflowRunScreenState extends State<WorkflowRunScreen> {
                 maxLines: 10,
                 decoration: const InputDecoration(
                   labelText: 'Text to run through this workflow',
-                  border: OutlineInputBorder(),
                   alignLabelWithHint: true,
                 ),
               ),
@@ -82,12 +82,8 @@ class _WorkflowRunScreenState extends State<WorkflowRunScreen> {
                 child: FilledButton.icon(
                   onPressed: runner.isRunning ? null : () => _run(context),
                   icon: runner.isRunning
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.play_arrow_outlined),
+                      ? const ButtonSpinner()
+                      : const Icon(Icons.play_arrow),
                   label: Text(runner.isRunning ? 'Running…' : 'Run workflow'),
                 ),
               ),
@@ -158,57 +154,52 @@ class _StepProgress extends StatelessWidget {
     final configStore = context.watch<ConfigStore>();
     final registry = context.read<EngineRegistry>();
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var i = 0; i < workflow.steps.length; i++) ...[
-              _StepRow(
-                index: i,
-                toneName: configStore.toneById(workflow.steps[i].toneId).name,
-                state: i < runner.currentStepIndex
-                    ? _StepState.done
-                    : i == runner.currentStepIndex
-                    ? (runner.isRunning ? _StepState.running : _StepState.done)
-                    : _StepState.pending,
-                stage: i == runner.currentStepIndex ? runner.stage : null,
-                // The engine this step actually runs on — a cloud step used
-                // to show local-looking copy ("Rewriting on your device…")
-                // because the stage label here was always built from a
-                // hardcoded EngineCapabilities(false, false) regardless of
-                // what the step's own target resolved to.
-                capabilities:
-                    registry.maybeResolve(workflow.steps[i].target)?.capabilities ??
-                    const EngineCapabilities(
-                      needsLocalInstall: false,
-                      requiresNetwork: false,
-                    ),
-                output: i < runner.stepOutputs.length
-                    ? runner.stepOutputs[i]
-                    : null,
-                streamingText: i == runner.currentStepIndex
-                    ? runner.currentStreamingText
-                    : '',
-              ),
-              if (i != workflow.steps.length - 1)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Icon(
-                    Icons.arrow_downward,
-                    size: 16,
-                    color: scheme.onSurfaceVariant,
-                  ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < workflow.steps.length; i++) ...[
+          _StepRow(
+            index: i,
+            toneName: configStore.toneById(workflow.steps[i].toneId).name,
+            state: i < runner.currentStepIndex
+                ? _StepState.done
+                : i == runner.currentStepIndex
+                ? (runner.isRunning ? _StepState.running : _StepState.done)
+                : _StepState.pending,
+            stage: i == runner.currentStepIndex ? runner.stage : null,
+            // The engine this step actually runs on — a cloud step used
+            // to show local-looking copy ("Rewriting on your device…")
+            // because the stage label here was always built from a
+            // hardcoded EngineCapabilities(false, false) regardless of
+            // what the step's own target resolved to.
+            capabilities:
+                registry.maybeResolve(workflow.steps[i].target)?.capabilities ??
+                const EngineCapabilities(
+                  needsLocalInstall: false,
+                  requiresNetwork: false,
                 ),
-            ],
-            if (runner.lastError != null) ...[
-              const SizedBox(height: 8),
-              Text(runner.lastError!, style: TextStyle(color: scheme.error)),
-            ],
-          ],
-        ),
-      ),
+            output: i < runner.stepOutputs.length
+                ? runner.stepOutputs[i]
+                : null,
+            streamingText: i == runner.currentStepIndex
+                ? runner.currentStreamingText
+                : '',
+          ),
+          if (i != workflow.steps.length - 1)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Icon(
+                Icons.arrow_downward,
+                size: 16,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+        ],
+        if (runner.lastError != null) ...[
+          const SizedBox(height: 8),
+          Text(runner.lastError!, style: TextStyle(color: scheme.error)),
+        ],
+      ],
     );
   }
 }
