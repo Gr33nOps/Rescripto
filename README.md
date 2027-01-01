@@ -15,7 +15,9 @@
 <p align="center">
   <a href="https://github.com/Gr33nOps/Rescripto/actions/workflows/ci.yml"><img src="https://github.com/Gr33nOps/Rescripto/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
   <a href="https://github.com/Gr33nOps/Rescripto/releases"><img src="https://img.shields.io/github/v/release/Gr33nOps/Rescripto?label=release" alt="Latest release"></a>
+  <a href="https://f-droid.org/packages/com.rescripto.rescripto/"><img src="https://img.shields.io/f-droid/v/com.rescripto.rescripto?label=F-Droid" alt="Version on F-Droid"></a>
   <a href="#license"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="License: Apache 2.0"></a>
+  <a href="https://ko-fi.com/zain021xd"><img src="https://img.shields.io/badge/Ko--fi-support-black?logo=kofi&logoColor=white" alt="Support on Ko-fi"></a>
 </p>
 
 <p align="center">
@@ -23,7 +25,7 @@
 </p>
 
 <p align="center">
-  <a href="#install">Install</a> · <a href="#features">Features</a> · <a href="#development">Build from source</a> · <a href=".github/CONTRIBUTING.md">Contribute</a>
+  <a href="#install">Install</a> · <a href="#features">Features</a> · <a href="#development">Build from source</a> · <a href=".github/CONTRIBUTING.md">Contribute</a> · <a href="#support">Support</a>
 </p>
 
 ---
@@ -51,6 +53,7 @@ offline, or connect a cloud provider with your own API key.
 - [Development](#development)
 - [Architecture](#architecture)
 - [Contributing](#contributing)
+- [Support](#support)
 - [License](#license)
 
 ## Features
@@ -229,6 +232,11 @@ Bug reports and pull requests are welcome.
 [CONTRIBUTING.md](.github/CONTRIBUTING.md) covers the local setup and what a
 good change looks like. Please report security problems through
 [SECURITY.md](.github/SECURITY.md) rather than a public issue.
+
+## Support
+
+Rescripto is free, with no ads or paid features. If it's useful to you, you can
+[support it on Ko-fi](https://ko-fi.com/zain021xd).
 
 ## License
 
