@@ -7,10 +7,33 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.4.0] - 2027-01-01
+
 ### Changed
 
+- Every screen has been redesigned. It is still black and white, with larger
+  text, no boxes around everything, and one clear main button per screen.
+- Your draft now fills the Rewrite screen. Tones, the microphone and the
+  Rewrite button sit at the bottom, where your thumb is, and the page scrolls
+  to the result when it is ready.
+- All tones can be opened as a list with a description of each.
+- In Pro mode, the options are in one panel and the Rewrite screen shows what
+  they are set to.
+- History shows the rewritten text first.
+- The app icon is a white mark on black with proper space around it, and it
+  follows your wallpaper colours on phones with themed icons.
+- The app starts with less work: History, Models and Settings are only built
+  when you first open them.
 - Short English messages are rewritten on the device much faster. When the
   model hands an English draft back unchanged, the second try is faster too.
+
+### Fixed
+
+- Danish and Dutch messages that share words with English are no longer
+  treated as English.
+- The "Add a cloud provider" notice goes away as soon as you add one, and the
+  keyboard stays open when it does.
+- Every screen fits at double text size on a small phone.
 
 ## [1.3.4] - 2026-12-28
 
@@ -321,6 +344,7 @@ app architecture) predates this changelog. See `git log` or the
 [commit history](https://github.com/Gr33nOps/Rescripto/commits/main) for
 the full record.
 
+[1.4.0]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.4.0
 [1.3.4]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.3.4
 [1.3.3]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.3.3
 [1.3.2]: https://github.com/Gr33nOps/Rescripto/releases/tag/v1.3.2

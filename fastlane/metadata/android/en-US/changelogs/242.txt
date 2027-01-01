@@ -1,0 +1,6 @@
+• New look on every screen, still black and white: larger text, less clutter, your draft fills the page
+• Tones, microphone and the Rewrite button are within thumb reach
+• New icon, with themed icon support
+• Short English messages are rewritten on the phone much faster
+• Danish and Dutch messages are no longer mistaken for English
+• The "Add a cloud provider" notice goes away once you add one

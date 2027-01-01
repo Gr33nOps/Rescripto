@@ -19,6 +19,10 @@
 </p>
 
 <p align="center">
+  <a href="https://f-droid.org/packages/com.rescripto.rescripto/"><img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="72"></a>
+</p>
+
+<p align="center">
   <a href="#install">Install</a> · <a href="#features">Features</a> · <a href="#development">Build from source</a> · <a href=".github/CONTRIBUTING.md">Contribute</a>
 </p>
 
@@ -28,6 +32,13 @@ Paste a rough message, pick a tone, and get back something you'd actually send.
 Rescripto keeps your facts, names and numbers as they are and doesn't pad the
 text with filler. There's no account. Download a model once and rewriting works
 offline, or connect a cloud provider with your own API key.
+
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="The Rewrite screen with a finished rewrite" width="24%">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="The list of tones" width="24%">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="The network switches in Privacy" width="24%">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="The Rewrite screen in dark mode" width="24%">
+</p>
 
 ## Contents
 
@@ -101,15 +112,18 @@ Rescripto has no analytics, crash reporting, ads or update checks.
 
 ## Install
 
-Download the APK from the
-[latest release](https://github.com/Gr33nOps/Rescripto/releases/latest). The
+Install Rescripto from
+[F-Droid](https://f-droid.org/packages/com.rescripto.rescripto/), which also
+keeps it up to date, or download the APK from the
+[latest release](https://github.com/Gr33nOps/Rescripto/releases/latest). Both
+are signed with the same key, so you can switch between them without
+reinstalling. F-Droid usually gets a new version a few days after GitHub. The
 AAB in the same release is for app stores and can't be installed directly.
 Releases contain `arm64-v8a` code only, so check
 [Platform support](#platform-support) first.
 
-The app builds from source with no proprietary dependencies. An F-Droid build
-is being prepared; [docs/FDROID.md](docs/FDROID.md) tracks what's done and
-what's left.
+The app builds from source with no proprietary dependencies.
+[docs/FDROID.md](docs/FDROID.md) covers how the F-Droid build works.
 
 ## Platform support
 

@@ -1,9 +1,13 @@
 # Publishing Rescripto on F-Droid
 
-This page covers what's been done to make Rescripto buildable by F-Droid, the
-submitted build recipe, and the steps that still need a person. The merge
-request builds 1.3.4 and matches the GitHub release. It is waiting for the
-maintainers.
+Rescripto is on F-Droid at
+[f-droid.org/packages/com.rescripto.rescripto](https://f-droid.org/packages/com.rescripto.rescripto/).
+1.3.4 was the first version there. This page covers what makes the app
+buildable by F-Droid, the build recipe, and what to check after a release.
+
+F-Droid finds new versions by their git tag, so a release needs no change in
+fdroiddata. The text, icon, feature graphic and screenshots on the F-Droid
+page come from `fastlane/metadata/android/en-US` at that tag.
 
 ## Current state
 
@@ -14,7 +18,7 @@ maintainers.
 | No prebuilt binaries in the source tree | Done. Native code is compiled from `third_party/llama.cpp` and `third_party/flutter_whisper/third_party/whisper.cpp`. Test vocabularies, images, a prebuilt web UI and a Gradle wrapper JAR were removed from the vendored llama.cpp. The only JAR left is the app's own standard `android/gradle/wrapper/gradle-wrapper.jar`. |
 | Unsigned release build | Done. `flutter build apk --release` without the `ANDROID_KEY*` variables produces an unsigned APK. |
 | No Google dependency metadata block | Done. `dependenciesInfo` is disabled in `android/app/build.gradle.kts`. |
-| Fastlane metadata | Done: `fastlane/metadata/android/en-US` has the title, descriptions, icon and a changelog per version code. |
+| Fastlane metadata | Done: `fastlane/metadata/android/en-US` has the title, descriptions, icon, feature graphic and a changelog per version code. |
 | Screenshots | Done: four phone screenshots in `fastlane/metadata/android/en-US/images/phoneScreenshots/`. |
 | No tracking or update checks | Done. The unused "Update checks" switch was removed in 1.3.0. |
 | Version code | `pubspec.yaml` `version: X.Y.Z+N`. `N` is the Android version code and must go up with every release. |
@@ -32,9 +36,9 @@ picks one and the app downloads it from Hugging Face, and Gemma and Llama come
 with their publishers' own licenses rather than OSI ones. Mention this in the
 merge request so the reviewer can decide whether it needs a note.
 
-## Draft build recipe
+## Build recipe
 
-The recipe submitted as `metadata/com.rescripto.rescripto.yml` in
+The recipe was submitted as `metadata/com.rescripto.rescripto.yml` in
 [fdroiddata](https://gitlab.com/fdroid/fdroiddata). It follows fdroiddata's
 [`templates/build-flutter.yml`](https://gitlab.com/fdroid/fdroiddata/-/blob/master/templates/build-flutter.yml),
 which reviewers ask new Flutter apps to use. Check it against the current
@@ -197,14 +201,13 @@ and run `fdroid lint com.rescripto.rescripto` and
 `fdroid build -v -l com.rescripto.rescripto` inside an fdroiddata checkout
 that contains the recipe.
 
-## Still to do by hand
+## After each release
 
-1. Follow the merge request,
-   [fdroiddata!49009](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/49009),
-   until it's merged. Its CI pipeline runs `fdroid lint` and `fdroid build`.
-2. Answer the reviewers' questions, especially about NonFreeNet and the
-   downloadable models.
-3. After each release, check that F-Droid's build still matches the GitHub
-   APK. A mismatch blocks that version on F-Droid.
-4. Once the app is listed, add an F-Droid badge and link to the README's
-   Install section.
+1. Check that the new version shows up on the F-Droid page. It can take a few
+   days.
+2. If it doesn't, look for a failed build on
+   [F-Droid's monitor](https://monitor.f-droid.org/builds). A build that
+   doesn't match the GitHub APK is not published.
+
+The original request to add the app was
+[fdroiddata!49009](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/49009).
