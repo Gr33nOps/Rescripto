@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import '../core/app_messenger.dart';
 import '../core/app_routes.dart';
 import '../core/app_tab.dart';
-import '../engine/engine_capabilities.dart';
+import '../core/app_theme.dart';
 import '../engine/engine_error_messages.dart';
 import '../engine/engine_exception.dart';
 import '../engine/engine_stage.dart';
@@ -20,6 +20,7 @@ import '../state/models_controller.dart';
 import '../state/rewrite_controller.dart';
 import '../state/settings_controller.dart';
 import '../widgets/mic_button.dart';
+import '../widgets/page_parts.dart';
 import '../widgets/processing_indicator.dart';
 import '../widgets/result_view.dart';
 import '../widgets/rewrite_controls.dart';
@@ -27,6 +28,9 @@ import '../widgets/tab_navigator.dart';
 import '../widgets/tone_selector.dart';
 
 /// The core "type, pick a tone, rewrite" screen.
+///
+/// The draft is the page. Everything that acts on it sits in the [_Dock]
+/// along the bottom, within reach of a thumb.
 class RewriteScreen extends StatefulWidget {
   const RewriteScreen({super.key});
 
@@ -35,218 +39,134 @@ class RewriteScreen extends StatefulWidget {
 }
 
 class _RewriteScreenState extends State<RewriteScreen> {
-  /// Which variant `ResultView` is currently showing. Mirrored here because
-  /// "Insert & return" has to send the variant the user is actually looking
-  /// at — it used to send `lastResult.primary.text`, which is always V1.
-  int _selectedVariant = 0;
+  final _draftFocus = FocusNode();
+  final _outcomeKey = GlobalKey();
 
-  /// The text "Insert & return" should hand back, clamped because a new
-  /// result can arrive with fewer variants than the last selection.
-  String _selectedText(RewriteController controller) {
-    final outputs = controller.lastResult?.outputs ?? const [];
-    if (outputs.isEmpty) return '';
-    return outputs[_selectedVariant.clamp(0, outputs.length - 1)].text;
+  /// Below this height (landscape, or a small phone with the keyboard up)
+  /// the dock scrolls with the page instead of covering most of it.
+  static const _minHeightForDock = 300.0;
+
+  @override
+  void dispose() {
+    _draftFocus.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // `RewriteController.routing` depends on `NetworkPolicy` (kill switch,
-    // per-feature toggles) as well as the controller's own state — watching
-    // it here too keeps `_TargetNotReadyBanner` live when a Privacy setting
-    // changes on another screen, instead of showing a stale blocked/ready
-    // state until something unrelated triggers a rebuild. See
-    // `ProcessingIndicator`'s own doc for the same reasoning.
-    context.watch<NetworkPolicy>();
-    final controller = context.watch<RewriteController>();
-    final models = context.watch<ModelsController>();
-    final settings = context.watch<SettingsController>();
-    final shareIntent = context.watch<ShareIntentBridge>();
-    final isPro = settings.uiMode == UiMode.pro;
+    final controller = context.read<RewriteController>();
+    final isPro = context.select<SettingsController, bool>(
+      (settings) => settings.uiMode == UiMode.pro,
+    );
+    final hasOutcome = context.select<RewriteController, bool>(
+      (c) => c.isRunning || c.lastResult != null,
+    );
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 64,
         title: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
             Image(
               image: const AssetImage('assets/icon/app_icon_foreground.png'),
-              height: 26,
-              width: 26,
+              height: 34,
+              width: 34,
               color: Theme.of(context).colorScheme.onSurface,
               colorBlendMode: BlendMode.srcIn,
-              semanticLabel: 'Rescripto logo',
+              excludeFromSemantics: true,
             ),
-            const SizedBox(width: 10),
-            const Text('Rescripto'),
+            const SizedBox(width: 6),
+            const Flexible(
+              child: Text('Rescripto', overflow: TextOverflow.ellipsis),
+            ),
           ],
         ),
         actions: [
-          Semantics(
-            identifier: 'ui_mode_toggle',
-            child: IconButton(
-              tooltip: isPro ? 'Switch to Simple mode' : 'Switch to Pro mode',
-              onPressed: () => _toggleUiMode(context, isPro: isPro),
-              icon: Icon(isPro ? Icons.tune : Icons.tune_outlined),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.only(right: 8),
-            child: ProcessingIndicator(),
-          ),
-          if (controller.isRunning)
-            Semantics(
-              identifier: 'cancel_generation',
-              child: IconButton(
-                tooltip: 'Stop',
-                onPressed: controller.isCancelling ? null : controller.stop,
-                icon: const Icon(Icons.stop_circle_outlined),
-              ),
-            ),
-        ],
-      ),
-      bottomNavigationBar: isPro
-          ? SafeArea(
-              minimum: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: _RewriteButton(
-                running: controller.isRunning,
-                cancelling: controller.isCancelling,
-                onRewrite: () => _rewrite(controller),
-                onStop: controller.stop,
-              ),
-            )
-          : null,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 104),
-          children: [
-            if (controller.routing.isBlocked && !models.scanning)
-              _TargetNotReadyBanner(blocker: controller.routing.blocker!),
-            if (shareIntent.awaitingProcessTextResult) ...[
-              const SizedBox(height: 12),
-              const _ProcessTextBanner(),
-            ],
-            const SizedBox(height: 12),
-            const _SourceInput(),
-            const SizedBox(height: 12),
-            MicButton(onResult: (t) => _applyTranscript(controller, t)),
-            const SizedBox(height: 20),
-            Text('Tone', style: _sectionStyle(context)),
-            const SizedBox(height: 8),
-            ToneSelector(
-              selectedId: controller.toneId,
-              onChanged: controller.setTone,
-            ),
-            if (!isPro) ...[
-              const SizedBox(height: 6),
-              Text(
-                'For a stronger change in tone, switch to Pro mode and try '
-                'Full rewrite. Small models may make subtler changes.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-            if (isPro) ...[
-              const SizedBox(height: 20),
-              RewriteControls(
-                intensity: controller.intensity,
-                length: controller.length,
-                onIntensityChanged: controller.setIntensity,
-                onLengthChanged: controller.setLength,
-              ),
-              const SizedBox(height: 20),
-              Text('Audience', style: _sectionStyle(context)),
-              const SizedBox(height: 8),
-              _AudienceSelector(
-                selected: controller.audience,
-                onToggle: controller.toggleAudience,
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Extra instructions (optional)',
-                style: _sectionStyle(context),
-              ),
-              const SizedBox(height: 8),
-              _InstructionInput(
-                value: controller.customInstruction,
-                onChanged: controller.setCustomInstruction,
-              ),
-              const SizedBox(height: 20),
-              Text('Variants', style: _sectionStyle(context)),
-              const SizedBox(height: 8),
-              Semantics(
-                identifier: 'variant_count_selector',
-                child: SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(value: 1, label: Text('1')),
-                    ButtonSegment(value: 2, label: Text('2')),
-                    ButtonSegment(value: 3, label: Text('3')),
-                  ],
-                  selected: {controller.variantCount},
-                  onSelectionChanged: (s) =>
-                      controller.setVariantCount(s.first),
-                  showSelectedIcon: false,
-                ),
-              ),
-            ],
-            const SizedBox(height: 24),
-            if (!isPro)
-              _RewriteButton(
-                running: controller.isRunning,
-                cancelling: controller.isCancelling,
-                onRewrite: () => _rewrite(controller),
-                onStop: controller.stop,
-              ),
-            const SizedBox(height: 16),
-            if (controller.isRunning)
-              _StreamingPanel(
-                text: controller.streamingText,
-                stage: controller.stage,
-                capabilities: controller.capabilities,
-                cancelling: controller.isCancelling,
-              ),
-            if (controller.lastResult != null) ...[
-              const SizedBox(height: 8),
-              ResultView(
-                result: controller.lastResult!,
-                onVariantSelected: (index) {
-                  if (index != _selectedVariant) {
-                    setState(() => _selectedVariant = index);
-                  }
-                },
-              ),
-              const SizedBox(height: 8),
-              Semantics(
-                identifier: 'rewrite_again_button',
-                child: OutlinedButton.icon(
-                  onPressed: () => _rewrite(controller),
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Rewrite again'),
-                ),
-              ),
-              if (shareIntent.awaitingProcessTextResult) ...[
-                const SizedBox(height: 8),
+          // Titles in an app bar stop growing at this size too. Past it, the
+          // two buttons wouldn't fit beside each other on a small phone.
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: Row(
+              children: [
+                const ProcessingIndicator(),
                 Semantics(
-                  identifier: 'insert_result',
-                  child: FilledButton.icon(
-                    onPressed: () => shareIntent.finishProcessText(
-                      _selectedText(controller),
-                    ),
-                    icon: const Icon(Icons.keyboard_return_outlined),
-                    label: const Text('Insert & return'),
+                  identifier: 'ui_mode_toggle',
+                  child: FilterChip(
+                    tooltip: isPro
+                        ? 'Switch to Simple mode'
+                        : 'Switch to Pro mode',
+                    label: const Text('Pro'),
+                    selected: isPro,
+                    onSelected: (_) => _toggleUiMode(context, isPro: isPro),
                   ),
                 ),
               ],
-            ],
-          ],
+            ),
+          ),
+          const SizedBox(width: AppTheme.margin),
+        ],
+      ),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final dockFits = constraints.maxHeight >= _minHeightForDock;
+            final dock = _Dock(
+              isPro: isPro,
+              onRewrite: () => _rewrite(controller),
+              onTranscript: (text) => _applyTranscript(controller, text),
+            );
+            return Column(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    // An empty page should take a tap anywhere, not only on
+                    // the first line.
+                    onTap: hasOutcome ? null : _draftFocus.requestFocus,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppTheme.margin,
+                        4,
+                        AppTheme.margin,
+                        24,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Always here, and empty when there is nothing to
+                          // say: adding or removing it would move the draft
+                          // to a new slot and drop its keyboard focus.
+                          const _Banners(),
+                          _Draft(focusNode: _draftFocus),
+                          _Outcome(key: _outcomeKey),
+                          if (!dockFits) dock,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (dockFits) dock,
+              ],
+            );
+          },
         ),
       ),
     );
   }
 
-  TextStyle _sectionStyle(BuildContext context) {
-    return Theme.of(context).textTheme.labelLarge!.copyWith(
-      fontWeight: FontWeight.w700,
-      color: Theme.of(context).colorScheme.onSurface,
-    );
+  /// Brings the progress or the result into view under a long draft.
+  void _revealOutcome() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final outcome = _outcomeKey.currentContext;
+      if (outcome == null || !outcome.mounted) return;
+      Scrollable.ensureVisible(
+        outcome,
+        duration: MediaQuery.disableAnimationsOf(outcome)
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   void _applyTranscript(RewriteController controller, String transcript) {
@@ -274,8 +194,10 @@ class _RewriteScreenState extends State<RewriteScreen> {
 
   Future<void> _rewrite(RewriteController controller) async {
     FocusScope.of(context).unfocus();
+    _revealOutcome();
     try {
       await controller.rewrite();
+      _revealOutcome();
     } on EmptySourceError {
       if (!mounted) return;
       showAppSnackBar('Type or paste some text first.');
@@ -346,6 +268,7 @@ class _RewriteScreenState extends State<RewriteScreen> {
   Future<void> _retryFallback(RewriteController controller) async {
     try {
       await controller.retryWithFallback();
+      _revealOutcome();
     } on EngineException catch (e) {
       if (!mounted) return;
       showAppSnackBar(describeEngineError(e));
@@ -353,14 +276,64 @@ class _RewriteScreenState extends State<RewriteScreen> {
   }
 }
 
-class _SourceInput extends StatefulWidget {
-  const _SourceInput();
+/// Notices above the draft. Rebuilds itself when setup changes on another
+/// screen, so a solved problem doesn't keep being reported.
+class _Banners extends StatelessWidget {
+  const _Banners();
 
   @override
-  State<_SourceInput> createState() => _SourceInputState();
+  Widget build(BuildContext context) {
+    // `RewriteController.routing` is a plain getter over all of these, so
+    // each has to be watched here. See `ProcessingIndicator`, which reads the
+    // same decision.
+    context.watch<SettingsController>();
+    context.watch<NetworkPolicy>();
+    context.watch<ProviderRegistry>();
+    final scanning = context.watch<ModelsController>().scanning;
+    final blocker = context.select<RewriteController, RoutingBlocker?>(
+      (controller) => controller.routing.blocker,
+    );
+    final sendingBack = context
+        .watch<ShareIntentBridge>()
+        .awaitingProcessTextResult;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (blocker != null && !scanning)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _TargetNotReadyBanner(blocker: blocker),
+          ),
+        // The draft came from another app's selection toolbar. Nothing here
+        // forces the trip back: leaving the screen counts as declining (see
+        // `MainActivity.kt`).
+        if (sendingBack)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: Notice(
+              icon: Icons.text_fields_outlined,
+              text: 'Rewrite this, then tap "Insert & return" to send it back.',
+            ),
+          ),
+      ],
+    );
+  }
 }
 
-class _SourceInputState extends State<_SourceInput> {
+/// The text to rewrite, straight on the page.
+class _Draft extends StatefulWidget {
+  const _Draft({required this.focusNode});
+
+  final FocusNode focusNode;
+
+  @override
+  State<_Draft> createState() => _DraftState();
+}
+
+class _DraftState extends State<_Draft> {
+  static const _maxLength = 8000;
+
   late final TextEditingController _text = TextEditingController(
     text: context.read<RewriteController>().sourceText,
   );
@@ -371,82 +344,331 @@ class _SourceInputState extends State<_SourceInput> {
     super.dispose();
   }
 
-  void _syncFromState() {
-    final external = context.read<RewriteController>().sourceText;
-    if (external != _text.text) {
-      _text.value = TextEditingValue(
-        text: external,
-        selection: TextSelection.collapsed(offset: external.length),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final controller = context.watch<RewriteController>();
-    _syncFromState();
+    final source = context.select<RewriteController, String>(
+      (controller) => controller.sourceText,
+    );
+    if (source != _text.text) {
+      _text.value = TextEditingValue(
+        text: source,
+        selection: TextSelection.collapsed(offset: source.length),
+      );
+    }
+    final controller = context.read<RewriteController>();
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
 
-    return Semantics(
-      identifier: 'rewrite_input',
-      child: TextField(
-        controller: _text,
-        onChanged: controller.setSource,
-        minLines: 3,
-        maxLines: 10,
-        maxLength: 8000,
-        buildCounter:
-            (
-              context, {
-              required currentLength,
-              required isFocused,
-              maxLength,
-            }) => Align(
-              alignment: Alignment.centerRight,
-              child: Text(
-                '$currentLength/${maxLength ?? 8000}',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          identifier: 'rewrite_input',
+          label: 'Text to rewrite',
+          child: TextField(
+            controller: _text,
+            focusNode: widget.focusNode,
+            onChanged: controller.setSource,
+            minLines: 3,
+            maxLines: null,
+            maxLength: _maxLength,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.newline,
+            style: theme.textTheme.headlineSmall,
+            decoration: InputDecoration(
+              hintText: 'Type or paste the text you want to improve',
+              hintMaxLines: 3,
+              hintStyle: theme.textTheme.headlineSmall?.copyWith(color: muted),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              counterText: '',
             ),
-        textInputAction: TextInputAction.newline,
-        decoration: InputDecoration(
-          labelText: 'Text to rewrite',
-          hintText: 'Type or paste the text you want to improve',
-          alignLabelWithHint: true,
-          suffixIcon: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(
-                identifier: 'rewrite_input_paste',
-                child: IconButton(
-                  tooltip: 'Paste',
-                  onPressed: () => _paste(controller),
-                  icon: const Icon(Icons.content_paste_go_outlined),
-                ),
-              ),
-              if (controller.sourceText.isNotEmpty)
-                Semantics(
-                  identifier: 'rewrite_input_clear',
-                  child: IconButton(
-                    tooltip: 'Clear',
-                    onPressed: () => controller.setSource(''),
-                    icon: const Icon(Icons.close),
-                  ),
-                ),
-            ],
           ),
         ),
-      ),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Wrap(
+              children: [
+                Semantics(
+                  identifier: 'rewrite_input_paste',
+                  child: TextButton.icon(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.only(right: 12),
+                    ),
+                    onPressed: () => _paste(controller),
+                    icon: const Icon(Icons.content_paste, size: 20),
+                    label: const Text('Paste'),
+                  ),
+                ),
+                if (source.isNotEmpty)
+                  Semantics(
+                    identifier: 'rewrite_input_clear',
+                    child: TextButton(
+                      onPressed: () => controller.setSource(''),
+                      child: const Text('Clear'),
+                    ),
+                  ),
+              ],
+            ),
+            if (source.isNotEmpty)
+              Text(
+                '${source.length}/$_maxLength',
+                style: theme.textTheme.bodySmall?.copyWith(color: muted),
+              ),
+          ],
+        ),
+      ],
     );
   }
 
   Future<void> _paste(RewriteController controller) async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text ?? '';
-    if (text.isNotEmpty) {
-      controller.setSource(text);
-    }
+    if (text.isNotEmpty) controller.setSource(text);
+  }
+}
+
+/// Tone, options, microphone and the Rewrite button.
+class _Dock extends StatelessWidget {
+  const _Dock({
+    required this.isPro,
+    required this.onRewrite,
+    required this.onTranscript,
+  });
+
+  final bool isPro;
+  final VoidCallback onRewrite;
+  final ValueChanged<String> onTranscript;
+
+  @override
+  Widget build(BuildContext context) {
+    final toneId = context.select<RewriteController, String>((c) => c.toneId);
+    const sides = EdgeInsets.symmetric(horizontal: AppTheme.margin);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(),
+        const SizedBox(height: 6),
+        ToneSelector(
+          selectedId: toneId,
+          onChanged: context.read<RewriteController>().setTone,
+          // The menu icon's own padding makes up the rest of the margin.
+          padding: const EdgeInsets.only(left: 8, right: AppTheme.margin),
+        ),
+        if (isPro) const _OptionsRow(),
+        const SizedBox(height: 6),
+        const Padding(padding: sides, child: MicStatus()),
+        Padding(
+          padding: sides,
+          child: Row(
+            children: [
+              MicButton(onResult: onTranscript),
+              const SizedBox(width: 10),
+              Expanded(child: _RewriteButton(onRewrite: onRewrite)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+}
+
+/// Pro mode: what the options are set to. Opens [_OptionsSheet].
+class _OptionsRow extends StatelessWidget {
+  const _OptionsRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<RewriteController>();
+    final audiences = context.watch<ConfigStore>().audiences;
+    final versions = controller.variantCount;
+    final summary = [
+      controller.intensity.label,
+      '${controller.length.label} length',
+      for (final audience in audiences)
+        if (controller.audience.contains(audience.id)) audience.label,
+      if (versions > 1) '$versions versions',
+      if (controller.customInstruction.trim().isNotEmpty) 'Extra instructions',
+    ].join(' · ');
+
+    return Semantics(
+      identifier: 'rewrite_options',
+      button: true,
+      child: InkWell(
+        onTap: () => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          showDragHandle: true,
+          builder: (_) => const _OptionsSheet(),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppTheme.margin),
+            child: Row(
+              children: [
+                const Icon(Icons.tune, size: 20),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    summary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.expand_less),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OptionsSheet extends StatelessWidget {
+  const _OptionsSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<RewriteController>();
+    final theme = Theme.of(context);
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        AppTheme.margin,
+        0,
+        AppTheme.margin,
+        20 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Options', style: theme.textTheme.headlineMedium),
+          const SizedBox(height: 20),
+          RewriteControls(
+            intensity: controller.intensity,
+            length: controller.length,
+            onIntensityChanged: controller.setIntensity,
+            onLengthChanged: controller.setLength,
+          ),
+          const SizedBox(height: 24),
+          Text('Audience', style: theme.textTheme.labelLarge),
+          const SizedBox(height: 8),
+          _AudienceSelector(
+            selected: controller.audience,
+            onToggle: controller.toggleAudience,
+          ),
+          const SizedBox(height: 24),
+          Text('Versions', style: theme.textTheme.labelLarge),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Semantics(
+              identifier: 'variant_count_selector',
+              child: SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(value: 1, label: Text('1')),
+                  ButtonSegment(value: 2, label: Text('2')),
+                  ButtonSegment(value: 3, label: Text('3')),
+                ],
+                selected: {controller.variantCount},
+                onSelectionChanged: (s) => controller.setVariantCount(s.first),
+                showSelectedIcon: false,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          _InstructionInput(
+            value: controller.customInstruction,
+            onChanged: controller.setCustomInstruction,
+          ),
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Progress while a rewrite runs, then its result.
+class _Outcome extends StatefulWidget {
+  const _Outcome({super.key});
+
+  @override
+  State<_Outcome> createState() => _OutcomeState();
+}
+
+class _OutcomeState extends State<_Outcome> {
+  /// Which variant `ResultView` is currently showing. Mirrored here because
+  /// "Insert & return" has to send the variant the user is actually looking
+  /// at — it used to send `lastResult.primary.text`, which is always V1.
+  int _selectedVariant = 0;
+
+  /// The text "Insert & return" should hand back, clamped because a new
+  /// result can arrive with fewer variants than the last selection.
+  String _selectedText(RewriteController controller) {
+    final outputs = controller.lastResult?.outputs ?? const [];
+    if (outputs.isEmpty) return '';
+    return outputs[_selectedVariant.clamp(0, outputs.length - 1)].text;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (running, result) = context.select(
+      (RewriteController c) => (c.isRunning, c.lastResult),
+    );
+    final shareIntent = context.watch<ShareIntentBridge>();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (running || result != null) ...[
+          const SizedBox(height: 8),
+          // Where your text ends and the rewrite begins.
+          Divider(
+            height: 2,
+            thickness: 2,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          const SizedBox(height: 14),
+        ],
+        if (running) ...[const _Progress(), const SizedBox(height: 20)],
+        if (result != null) ...[
+          ResultView(
+            result: result,
+            onVariantSelected: (index) {
+              if (index != _selectedVariant) {
+                setState(() => _selectedVariant = index);
+              }
+            },
+          ),
+          if (shareIntent.awaitingProcessTextResult) ...[
+            const SizedBox(height: 16),
+            Semantics(
+              identifier: 'insert_result',
+              child: FilledButton.icon(
+                onPressed: () => shareIntent.finishProcessText(
+                  _selectedText(context.read<RewriteController>()),
+                ),
+                icon: const Icon(Icons.keyboard_return_outlined),
+                label: const Text('Insert & return'),
+              ),
+            ),
+          ],
+        ],
+      ],
+    );
   }
 }
 
@@ -485,9 +707,8 @@ class _InstructionInputState extends State<_InstructionInput> {
         controller: _text,
         onChanged: widget.onChanged,
         decoration: const InputDecoration(
-          labelText: 'Extra instructions',
+          labelText: 'Extra instructions (optional)',
           hintText: 'For example: Make it sound more optimistic',
-          prefixIcon: Icon(Icons.edit_note_outlined),
         ),
       ),
     );
@@ -532,126 +753,38 @@ class _AudienceSelector extends StatelessWidget {
 }
 
 class _RewriteButton extends StatelessWidget {
-  const _RewriteButton({
-    required this.running,
-    required this.cancelling,
-    required this.onRewrite,
-    required this.onStop,
-  });
+  const _RewriteButton({required this.onRewrite});
 
-  final bool running;
-  final bool cancelling;
   final VoidCallback onRewrite;
-  final VoidCallback onStop;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: Semantics(
-        identifier: 'rewrite_button',
-        child: FilledButton.icon(
-          onPressed: cancelling
-              ? null
-              : () {
-                  HapticFeedback.mediumImpact();
-                  if (running) {
-                    onStop();
-                  } else {
-                    onRewrite();
-                  }
-                },
-          icon: running
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.auto_fix_high),
-          label: Text(
-            cancelling ? 'Stopping…' : (running ? 'Stop rewrite' : 'Rewrite'),
-          ),
-        ),
-      ),
+    final (running, cancelling) = context.select(
+      (RewriteController c) => (c.isRunning, c.isCancelling),
     );
-  }
-}
-
-class _StreamingPanel extends StatelessWidget {
-  const _StreamingPanel({
-    required this.text,
-    required this.stage,
-    required this.capabilities,
-    required this.cancelling,
-  });
-
-  final String text;
-  final EngineStage stage;
-  final EngineCapabilities capabilities;
-  final bool cancelling;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final stop = context.read<RewriteController>().stop;
+    return Semantics(
+      identifier: 'rewrite_button',
+      child: FilledButton(
+        onPressed: cancelling
+            ? null
+            : () {
+                HapticFeedback.mediumImpact();
+                running ? stop() : onRewrite();
+              },
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    cancelling
-                        ? 'Stopping the current rewrite…'
-                        : stageLabel(stage, capabilities),
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                ),
-              ],
+            if (running) ...[const ButtonSpinner(), const SizedBox(width: 10)],
+            Flexible(
+              child: Text(
+                cancelling
+                    ? 'Stopping…'
+                    : running
+                    ? 'Stop rewrite'
+                    : 'Rewrite',
+              ),
             ),
-            if (!cancelling &&
-                stage == EngineStage.preparing &&
-                capabilities.needsLocalInstall) ...[
-              const SizedBox(height: 8),
-              Text(
-                'The first rewrite after opening the app takes longer while '
-                'the model loads.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ],
-            if (!cancelling &&
-                stage == EngineStage.streaming &&
-                capabilities.needsLocalInstall) ...[
-              const SizedBox(height: 8),
-              Text(
-                'On some phones, an on-device rewrite can take a few minutes.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ],
-            if (text.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(
-                text,
-                maxLines: 6,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -659,37 +792,50 @@ class _StreamingPanel extends StatelessWidget {
   }
 }
 
-/// Shown while a `ShareIntentBridge.awaitingProcessTextResult` request is
-/// live — the text below came from another app's selection toolbar, and
-/// once a rewrite finishes, an "Insert & return" action appears alongside
-/// the result to hand it back and close this screen. Nothing here forces
-/// that path: the rewrite still behaves like any other, and the user can
-/// just navigate away, which Android reads as declining (see
-/// `MainActivity.kt`'s own doc for why that needs no extra code).
-class _ProcessTextBanner extends StatelessWidget {
-  const _ProcessTextBanner();
+/// What the engine is doing, with the text as it arrives.
+class _Progress extends StatelessWidget {
+  const _Progress();
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: scheme.tertiaryContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.text_fields_outlined, color: scheme.onTertiaryContainer),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Rewrite this, then tap "Insert & return" to send it back.',
-              style: TextStyle(color: scheme.onTertiaryContainer, fontSize: 13),
-            ),
+    final controller = context.watch<RewriteController>();
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final onDevice = controller.capabilities.needsLocalInstall;
+    final hint = controller.isCancelling || !onDevice
+        ? null
+        : switch (controller.stage) {
+            EngineStage.preparing =>
+              'The first rewrite after opening the app takes longer while the '
+                  'model loads.',
+            EngineStage.streaming =>
+              'On some phones, an on-device rewrite can take a few minutes.',
+            _ => null,
+          };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          controller.isCancelling
+              ? 'Stopping the current rewrite…'
+              : stageLabel(controller.stage, controller.capabilities),
+          style: theme.textTheme.titleMedium,
+        ),
+        if (hint != null) ...[
+          const SizedBox(height: 4),
+          Text(hint, style: theme.textTheme.bodySmall?.copyWith(color: muted)),
+        ],
+        const SizedBox(height: 12),
+        const LinearProgressIndicator(minHeight: 2),
+        if (controller.streamingText.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Text(
+            controller.streamingText,
+            style: theme.textTheme.headlineSmall?.copyWith(color: muted),
           ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -737,44 +883,12 @@ class _TargetNotReadyBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final (title, subtitle, icon) = _copy;
-    return Material(
-      color: scheme.primaryContainer,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: () => _onTap(context),
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              Icon(icon, color: scheme.onPrimaryContainer),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: scheme.onPrimaryContainer,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: TextStyle(color: scheme.onPrimaryContainer),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right, color: scheme.onPrimaryContainer),
-            ],
-          ),
-        ),
-      ),
+    final (title, text, icon) = _copy;
+    return Notice(
+      icon: icon,
+      title: title,
+      text: text,
+      onTap: () => _onTap(context),
     );
   }
 }

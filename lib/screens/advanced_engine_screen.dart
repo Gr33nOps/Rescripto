@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/app_theme.dart';
 import '../state/settings_controller.dart';
+import '../widgets/page_parts.dart';
 import '../widgets/settings_tiles.dart';
 
 /// The on-device engine controls (CPU threads, context size), split out from
@@ -23,54 +25,46 @@ class AdvancedEngineScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Performance')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          padding: const EdgeInsets.only(bottom: 24),
           children: [
-            Text(
+            const PageNote(
               'These affect on-device rewriting only. The defaults suit most '
               'phones.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            ),
+            RowGroup(
+              children: [
+                Semantics(
+                  identifier: 'threads_slider',
+                  child: SliderTile(
+                    icon: Icons.memory_outlined,
+                    label: 'CPU threads',
+                    value: settings.threads.toDouble(),
+                    min: 1,
+                    max: 8,
+                    divisions: 7,
+                    display: '${settings.threads}',
+                    onChanged: (v) => settings.setThreads(v.round()),
+                  ),
+                ),
+                Semantics(
+                  identifier: 'context_size_slider',
+                  child: SliderTile(
+                    icon: Icons.view_agenda_outlined,
+                    label: 'Context size',
+                    value: settings.contextSize.toDouble(),
+                    min: 2048,
+                    max: 8192,
+                    divisions: 3,
+                    display: '${settings.contextSize} tokens',
+                    onChanged: (v) => settings.setContextSize(v.round()),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
-            const SectionTitle('On-device engine'),
-            Card(
-              child: Column(
-                children: [
-                  Semantics(
-                    identifier: 'threads_slider',
-                    child: SliderTile(
-                      icon: Icons.memory_outlined,
-                      label: 'CPU threads',
-                      value: settings.threads.toDouble(),
-                      min: 1,
-                      max: 8,
-                      divisions: 7,
-                      display: '${settings.threads}',
-                      onChanged: (v) => settings.setThreads(v.round()),
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  Semantics(
-                    identifier: 'context_size_slider',
-                    child: SliderTile(
-                      icon: Icons.view_agenda_outlined,
-                      label: 'Context size',
-                      value: settings.contextSize.toDouble(),
-                      min: 2048,
-                      max: 8192,
-                      divisions: 3,
-                      display: '${settings.contextSize} tokens',
-                      onChanged: (v) => settings.setContextSize(v.round()),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppTheme.margin),
+              child: OutlinedButton.icon(
                 onPressed: () {
                   settings.setThreads(4);
                   settings.setContextSize(2048);

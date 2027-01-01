@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/app_theme.dart';
 import '../core/constants.dart';
 import '../models/processing_mode.dart';
 import '../services/network/network_feature.dart';
 import '../services/network/network_policy.dart';
 import '../state/settings_controller.dart';
+import '../widgets/page_parts.dart';
+import '../widgets/settings_tiles.dart';
 
 enum _Choice { local, cloud, hybrid }
 
@@ -56,214 +59,139 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Welcome to ${AppConstants.appName}',
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Choose where Rescripto rewrites your text. You can change this '
-              'later in Settings.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 24),
-            RadioGroup<_Choice>(
-              groupValue: _choice,
-              onChanged: (choice) {
-                if (choice == null) return;
-                setState(() {
-                  _choice = choice;
-                  if (choice == _Choice.local) _cloudConsentGiven = false;
-                });
-              },
-              child: Column(
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(top: 32, bottom: 16),
                 children: [
-                  Semantics(
-                    identifier: 'onboarding_mode_local',
-                    child: _ModeCard(
-                      value: _Choice.local,
-                      icon: Icons.lock_outline,
-                      title: 'On-device',
-                      description:
-                          'Your text stays on this phone. You download a '
-                          'model once, then it works offline.',
-                      recommended: true,
+                  Padding(
+                    // The mark has its own clear space; pull it back so its
+                    // strokes line up with the text below.
+                    padding: const EdgeInsets.only(left: AppTheme.margin - 11),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Image(
+                        image: const AssetImage(
+                          'assets/icon/app_icon_foreground.png',
+                        ),
+                        width: 72,
+                        height: 72,
+                        color: theme.colorScheme.onSurface,
+                        colorBlendMode: BlendMode.srcIn,
+                        excludeFromSemantics: true,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Semantics(
-                    identifier: 'onboarding_mode_cloud',
-                    child: _ModeCard(
-                      value: _Choice.cloud,
-                      icon: Icons.cloud_outlined,
-                      title: 'Cloud',
-                      description:
-                          'Rewrites go to a provider you set up with your own '
-                          'API key. No model download.',
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppTheme.margin,
+                    ),
+                    child: Text(
+                      'Where should ${AppConstants.appName} rewrite your text?',
+                      style: theme.textTheme.headlineMedium,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Semantics(
-                    identifier: 'onboarding_mode_hybrid',
-                    child: _ModeCard(
-                      value: _Choice.hybrid,
-                      icon: Icons.swap_horiz_outlined,
-                      title: 'Hybrid',
-                      description:
-                          'Short text stays on this phone and long text goes '
-                          'to your provider. If a local rewrite fails, '
-                          'Rescripto asks before sending it.',
+                  const PageNote(
+                    'You can change this later in Settings.',
+                    padding: EdgeInsets.fromLTRB(
+                      AppTheme.margin,
+                      8,
+                      AppTheme.margin,
+                      12,
+                    ),
+                  ),
+                  RadioGroup<_Choice>(
+                    groupValue: _choice,
+                    onChanged: (choice) {
+                      if (choice == null) return;
+                      setState(() {
+                        _choice = choice;
+                        if (choice == _Choice.local) _cloudConsentGiven = false;
+                      });
+                    },
+                    child: RowGroup(
+                      children: [
+                        Semantics(
+                          identifier: 'onboarding_mode_local',
+                          child: const RadioTile(
+                            value: _Choice.local,
+                            icon: Icons.lock_outline,
+                            label: 'On-device (recommended)',
+                            subtitle:
+                                'Your text stays on this phone. You download '
+                                'a model once, then it works offline.',
+                          ),
+                        ),
+                        Semantics(
+                          identifier: 'onboarding_mode_cloud',
+                          child: const RadioTile(
+                            value: _Choice.cloud,
+                            icon: Icons.cloud_outlined,
+                            label: 'Cloud',
+                            subtitle:
+                                'Rewrites go to a provider you set up with '
+                                'your own API key. No model download.',
+                          ),
+                        ),
+                        Semantics(
+                          identifier: 'onboarding_mode_hybrid',
+                          child: const RadioTile(
+                            value: _Choice.hybrid,
+                            icon: Icons.swap_horiz_outlined,
+                            label: 'Hybrid',
+                            subtitle:
+                                'Short text stays on this phone and long text '
+                                'goes to your provider. If a local rewrite '
+                                'fails, Rescripto asks before sending it.',
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-            if (_needsCloudConsent) ...[
-              const SizedBox(height: 16),
-              Card(
-                color: scheme.tertiaryContainer,
-                child: Semantics(
-                  identifier: 'onboarding_cloud_consent',
-                  child: CheckboxListTile(
-                    value: _cloudConsentGiven,
-                    onChanged: (v) =>
-                        setState(() => _cloudConsentGiven = v ?? false),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    title: Text(
-                      'Allow cloud rewriting',
-                      style: TextStyle(
-                        color: scheme.onTertiaryContainer,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    subtitle: Text(
-                      'Text can be sent to the provider you set up. You can '
-                      'turn this off later in Privacy settings.',
-                      style: TextStyle(color: scheme.onTertiaryContainer),
-                    ),
+            const Divider(),
+            // Beside the button it unlocks, so it can't end up off-screen.
+            if (_needsCloudConsent)
+              Semantics(
+                identifier: 'onboarding_cloud_consent',
+                child: CheckboxListTile(
+                  value: _cloudConsentGiven,
+                  onChanged: (v) =>
+                      setState(() => _cloudConsentGiven = v ?? false),
+                  title: const Text('Allow cloud rewriting'),
+                  subtitle: const Text(
+                    'Text can be sent to the provider you set up. You can '
+                    'turn this off later in Privacy settings.',
                   ),
                 ),
               ),
-            ],
-            const SizedBox(height: 24),
-            Semantics(
-              identifier: 'onboarding_get_started',
-              child: FilledButton(
-                onPressed: (_canContinue && !_finishing) ? _finish : null,
-                child: _finishing
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Get started'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppTheme.margin,
+                12,
+                AppTheme.margin,
+                16,
+              ),
+              child: Semantics(
+                identifier: 'onboarding_get_started',
+                child: FilledButton(
+                  onPressed: (_canContinue && !_finishing) ? _finish : null,
+                  child: _finishing
+                      ? const ButtonSpinner()
+                      : const Text('Start writing'),
+                ),
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ModeCard extends StatelessWidget {
-  const _ModeCard({
-    required this.value,
-    required this.icon,
-    required this.title,
-    required this.description,
-    this.recommended = false,
-  });
-
-  final _Choice value;
-  final IconData icon;
-  final String title;
-  final String description;
-  final bool recommended;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final selected = RadioGroup.maybeOf<_Choice>(context)?.groupValue == value;
-
-    return Card(
-      color: selected ? scheme.primaryContainer : null,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () =>
-            RadioGroup.maybeOf<_Choice>(context)?.onChanged.call(value),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Radio<_Choice>(value: value),
-              const SizedBox(width: 4),
-              Icon(icon, color: selected ? scheme.onPrimaryContainer : null),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          title,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: selected ? scheme.onPrimaryContainer : null,
-                          ),
-                        ),
-                        if (recommended)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: scheme.primary,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              'Recommended',
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
-                                    color: scheme.onPrimary,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.2,
-                                  ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      description,
-                      style: TextStyle(
-                        color: selected
-                            ? scheme.onPrimaryContainer
-                            : scheme.onSurfaceVariant,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

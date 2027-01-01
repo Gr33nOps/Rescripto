@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/app_messenger.dart';
-import '../core/icon_catalog.dart';
+import '../core/app_theme.dart';
 import '../models/history_entry.dart';
 import '../services/config_store.dart';
 
@@ -20,119 +20,99 @@ class HistoryDetailScreen extends StatelessWidget {
     final tone = context.watch<ConfigStore>().toneById(entry.toneId);
     final date = DateFormat.yMMMd().add_jm().format(entry.createdAt);
 
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+
     return Scaffold(
       appBar: AppBar(title: Text(tone.name)),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
+        child: Column(
           children: [
-            _block(
-              context,
-              title: 'Original',
-              icon: Icons.edit_outlined,
-              text: entry.original,
-            ),
-            const SizedBox(height: 16),
-            _block(
-              context,
-              title: 'Rewrite',
-              icon: Icons.auto_fix_high,
-              text: entry.rewritten,
-              highlighted: true,
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                Chip(
-                  avatar: Icon(IconCatalog.resolve(tone.iconToken), size: 16),
-                  label: Text(tone.name),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppTheme.margin,
+                  8,
+                  AppTheme.margin,
+                  24,
                 ),
-                if (entry.intensityLabel != null)
-                  Chip(label: Text(entry.intensityLabel!)),
-                if (entry.lengthLabel != null)
-                  Chip(label: Text('Length: ${entry.lengthLabel}')),
-                Chip(
-                  avatar: const Icon(Icons.calendar_today_outlined, size: 14),
-                  label: Text(date),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    identifier: 'history_detail_copy',
-                    child: OutlinedButton.icon(
-                      onPressed: () => _copy(context, entry.rewritten),
-                      icon: const Icon(Icons.copy_outlined),
-                      label: const Text('Copy'),
+                children: [
+                  Text('Original', style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 6),
+                  SelectableText(
+                    entry.original,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      height: 1.5,
+                      color: muted,
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Semantics(
+                  const SizedBox(height: 20),
+                  Divider(
+                    height: 2,
+                    thickness: 2,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(height: 16),
+                  Text('Rewrite', style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 6),
+                  SelectableText(
+                    entry.rewritten,
+                    style: theme.textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    [
+                      date,
+                      ?entry.intensityLabel,
+                      if (entry.lengthLabel != null)
+                        '${entry.lengthLabel} length',
+                    ].join(' · '),
+                    style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppTheme.margin,
+                12,
+                AppTheme.margin,
+                12,
+              ),
+              child: Row(
+                children: [
+                  Semantics(
                     identifier: 'history_detail_share',
-                    child: FilledButton.icon(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(64, 52),
+                      ),
                       onPressed: () => SharePlus.instance.share(
                         ShareParams(
                           text: entry.rewritten,
                           subject: 'Rewritten with Rescripto',
                         ),
                       ),
-                      icon: const Icon(Icons.share_outlined),
+                      icon: const Icon(Icons.share_outlined, size: 20),
                       label: const Text('Share'),
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Semantics(
+                      identifier: 'history_detail_copy',
+                      child: FilledButton(
+                        onPressed: () => _copy(context, entry.rewritten),
+                        child: const Text('Copy rewrite'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _block(
-    BuildContext context, {
-    required String title,
-    required IconData icon,
-    required String text,
-    bool highlighted = false,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: highlighted
-            ? scheme.primaryContainer
-            : scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 16, color: scheme.primary),
-              const SizedBox(width: 8),
-              Text(
-                title,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SelectableText(
-            text,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5),
-          ),
-        ],
       ),
     );
   }

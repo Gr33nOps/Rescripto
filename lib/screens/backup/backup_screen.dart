@@ -16,6 +16,7 @@ import '../../services/backup/backup_scheduler.dart';
 import '../../services/backup/backup_service.dart';
 import '../../services/backup/restore_options.dart';
 import '../../state/settings_controller.dart';
+import '../../widgets/page_parts.dart';
 
 /// Encrypted export and, once a file is picked and its passphrase entered,
 /// a preview-before-you-commit restore.
@@ -65,20 +66,19 @@ class _BackupScreenState extends State<BackupScreen> {
       appBar: AppBar(title: const Text('Backup')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
-            Card(
-              child: Semantics(
-                identifier: 'backup_sync_tile',
-                child: ListTile(
-                  leading: const Icon(Icons.cloud_sync_outlined),
-                  title: const Text('WebDAV sync'),
-                  subtitle: const Text(
-                    'Keep this device and a self-hosted server in sync',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).pushNamed(AppRoutes.sync),
+            Semantics(
+              identifier: 'backup_sync_tile',
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.cloud_sync_outlined),
+                title: const Text('WebDAV sync'),
+                subtitle: const Text(
+                  'Keep this device and a self-hosted server in sync',
                 ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).pushNamed(AppRoutes.sync),
               ),
             ),
             const SizedBox(height: 20),
@@ -104,7 +104,6 @@ class _BackupScreenState extends State<BackupScreen> {
                       'You’ll need it to restore. There’s no way to recover '
                       'a forgotten passphrase.',
                   helperMaxLines: 2,
-                  border: const OutlineInputBorder(),
                   suffixIcon: IconButton(
                     tooltip: _passphraseVisible
                         ? 'Hide passphrase'
@@ -129,7 +128,6 @@ class _BackupScreenState extends State<BackupScreen> {
                 obscureText: true,
                 decoration: const InputDecoration(
                   labelText: 'Confirm passphrase',
-                  border: OutlineInputBorder(),
                 ),
               ),
             ),
@@ -167,31 +165,11 @@ class _BackupScreenState extends State<BackupScreen> {
             ),
             if (_includeCredentials) ...[
               const SizedBox(height: 4),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: scheme.errorContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.warning_amber_outlined,
-                      color: scheme.onErrorContainer,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Use a strong passphrase. It’s the only thing '
-                        'protecting the API keys in this file.',
-                        style: TextStyle(
-                          color: scheme.onErrorContainer,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              Notice(
+                icon: Icons.warning_amber_outlined,
+                text:
+                    'Use a strong passphrase. It’s the only thing '
+                    'protecting the API keys in this file.',
               ),
             ],
             const SizedBox(height: 20),
@@ -200,22 +178,14 @@ class _BackupScreenState extends State<BackupScreen> {
               child: FilledButton.icon(
                 onPressed: _exporting ? null : () => _export(context),
                 icon: _exporting
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const ButtonSpinner()
                     : const Icon(Icons.upload_outlined),
                 label: Text(_exporting ? 'Exporting…' : 'Export backup'),
               ),
             ),
-            const SizedBox(height: 32),
-            const Divider(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 40),
             const _ScheduledBackupsSection(),
-            const SizedBox(height: 32),
-            const Divider(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 40),
             Text('Import', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
@@ -241,10 +211,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 child: TextField(
                   controller: _importPassphraseController,
                   obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Passphrase',
-                    border: OutlineInputBorder(),
-                  ),
+                  decoration: const InputDecoration(labelText: 'Passphrase'),
                 ),
               ),
               const SizedBox(height: 12),
@@ -253,11 +220,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _previewing ? null : () => _previewImport(context),
                   icon: _previewing
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const ButtonSpinner()
                       : const Icon(Icons.search_outlined),
                   label: Text(_previewing ? 'Decrypting…' : 'Preview'),
                 ),
@@ -294,11 +257,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 child: FilledButton.icon(
                   onPressed: _restoring ? null : () => _confirmRestore(context),
                   icon: _restoring
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const ButtonSpinner()
                       : const Icon(Icons.download_outlined),
                   label: Text(_restoring ? 'Restoring…' : 'Restore'),
                 ),
@@ -512,160 +471,132 @@ class _RestorePreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Made ${formatDateTime(preview.createdAt)} · Rescripto ${preview.appVersion}',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Made ${formatDateTime(preview.createdAt)} · Rescripto ${preview.appVersion}',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        if (preview.containsSecrets) ...[
+          const SizedBox(height: 8),
+          Notice(
+            icon: Icons.warning_amber_outlined,
+            text: preview.credentialCount == 1
+                ? 'This file contains a cloud provider API key.'
+                : 'This file contains ${preview.credentialCount} '
+                      'cloud provider API keys.',
+          ),
+        ],
+        const SizedBox(height: 12),
+        if (preview.hasSettings)
+          Semantics(
+            identifier: 'backup_restore_settings',
+            child: CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              value: restoreSettings,
+              onChanged: (v) => onRestoreSettingsChanged(v ?? false),
+              title: const Text('Settings'),
             ),
-            if (preview.containsSecrets) ...[
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: scheme.errorContainer,
-                  borderRadius: BorderRadius.circular(12),
+          ),
+        Semantics(
+          identifier: 'backup_restore_tones',
+          child: CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: restoreTones,
+            onChanged: (v) => onRestoreTonesChanged(v ?? false),
+            title: Text('Tones (${preview.toneCount})'),
+          ),
+        ),
+        Semantics(
+          identifier: 'backup_restore_audiences',
+          child: CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: restoreAudiences,
+            onChanged: (v) => onRestoreAudiencesChanged(v ?? false),
+            title: Text('Audiences (${preview.audienceCount})'),
+          ),
+        ),
+        Semantics(
+          identifier: 'backup_restore_workflows',
+          child: CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: restoreWorkflows,
+            onChanged: (v) => onRestoreWorkflowsChanged(v ?? false),
+            title: Text('Workflows (${preview.workflowCount})'),
+          ),
+        ),
+        Semantics(
+          identifier: 'backup_restore_provider_configs',
+          child: CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: restoreProviderConfigs,
+            onChanged: (v) => onRestoreProviderConfigsChanged(v ?? false),
+            title: Text(
+              'Cloud provider setup (${preview.providerConfigCount})',
+            ),
+          ),
+        ),
+        if (preview.containsSecrets)
+          Semantics(
+            identifier: 'backup_restore_credentials',
+            child: CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              value: restoreCredentials,
+              onChanged: (v) => onRestoreCredentialsChanged(v ?? false),
+              title: Text('Cloud provider keys (${preview.credentialCount})'),
+            ),
+          ),
+        const SizedBox(height: 8),
+        Text(
+          'Rewrite history (${preview.historyCount})',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        RadioGroup<HistoryRestoreStrategy>(
+          groupValue: historyStrategy,
+          onChanged: (v) =>
+              onHistoryStrategyChanged(v ?? HistoryRestoreStrategy.skip),
+          child: Column(
+            children: [
+              Semantics(
+                identifier: 'backup_history_skip',
+                child: const RadioListTile<HistoryRestoreStrategy>(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  value: HistoryRestoreStrategy.skip,
+                  title: Text('Skip'),
                 ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.warning_amber_outlined,
-                      color: scheme.onErrorContainer,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        preview.credentialCount == 1
-                            ? 'This file contains a cloud provider API key.'
-                            : 'This file contains ${preview.credentialCount} '
-                                  'cloud provider API keys.',
-                        style: TextStyle(
-                          color: scheme.onErrorContainer,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ],
+              ),
+              Semantics(
+                identifier: 'backup_history_append',
+                child: const RadioListTile<HistoryRestoreStrategy>(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  value: HistoryRestoreStrategy.append,
+                  title: Text('Add to current history'),
+                ),
+              ),
+              Semantics(
+                identifier: 'backup_history_replace',
+                child: const RadioListTile<HistoryRestoreStrategy>(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  value: HistoryRestoreStrategy.replace,
+                  title: Text('Replace current history'),
                 ),
               ),
             ],
-            const SizedBox(height: 12),
-            if (preview.hasSettings)
-              Semantics(
-                identifier: 'backup_restore_settings',
-                child: CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  value: restoreSettings,
-                  onChanged: (v) => onRestoreSettingsChanged(v ?? false),
-                  title: const Text('Settings'),
-                ),
-              ),
-            Semantics(
-              identifier: 'backup_restore_tones',
-              child: CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                value: restoreTones,
-                onChanged: (v) => onRestoreTonesChanged(v ?? false),
-                title: Text('Tones (${preview.toneCount})'),
-              ),
-            ),
-            Semantics(
-              identifier: 'backup_restore_audiences',
-              child: CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                value: restoreAudiences,
-                onChanged: (v) => onRestoreAudiencesChanged(v ?? false),
-                title: Text('Audiences (${preview.audienceCount})'),
-              ),
-            ),
-            Semantics(
-              identifier: 'backup_restore_workflows',
-              child: CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                value: restoreWorkflows,
-                onChanged: (v) => onRestoreWorkflowsChanged(v ?? false),
-                title: Text('Workflows (${preview.workflowCount})'),
-              ),
-            ),
-            Semantics(
-              identifier: 'backup_restore_provider_configs',
-              child: CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                value: restoreProviderConfigs,
-                onChanged: (v) => onRestoreProviderConfigsChanged(v ?? false),
-                title: Text(
-                  'Cloud provider setup (${preview.providerConfigCount})',
-                ),
-              ),
-            ),
-            if (preview.containsSecrets)
-              Semantics(
-                identifier: 'backup_restore_credentials',
-                child: CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  value: restoreCredentials,
-                  onChanged: (v) => onRestoreCredentialsChanged(v ?? false),
-                  title: Text(
-                    'Cloud provider keys (${preview.credentialCount})',
-                  ),
-                ),
-              ),
-            const SizedBox(height: 8),
-            Text(
-              'Rewrite history (${preview.historyCount})',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            RadioGroup<HistoryRestoreStrategy>(
-              groupValue: historyStrategy,
-              onChanged: (v) =>
-                  onHistoryStrategyChanged(v ?? HistoryRestoreStrategy.skip),
-              child: Column(
-                children: [
-                  Semantics(
-                    identifier: 'backup_history_skip',
-                    child: const RadioListTile<HistoryRestoreStrategy>(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      value: HistoryRestoreStrategy.skip,
-                      title: Text('Skip'),
-                    ),
-                  ),
-                  Semantics(
-                    identifier: 'backup_history_append',
-                    child: const RadioListTile<HistoryRestoreStrategy>(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      value: HistoryRestoreStrategy.append,
-                      title: Text('Add to current history'),
-                    ),
-                  ),
-                  Semantics(
-                    identifier: 'backup_history_replace',
-                    child: const RadioListTile<HistoryRestoreStrategy>(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      value: HistoryRestoreStrategy.replace,
-                      title: Text('Replace current history'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/app_theme.dart';
 import '../models/ai_model.dart';
 import '../services/model_manager.dart';
 import '../state/models_controller.dart';
 import '../state/rewrite_controller.dart';
+import '../widgets/page_parts.dart';
 
 /// Model manager: download / select / delete on-device GGUF models.
 class ModelsScreen extends StatelessWidget {
@@ -14,64 +16,48 @@ class ModelsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<ModelsController>();
     final rewrite = context.watch<RewriteController>();
-    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('On-device models')),
+      appBar: const TabAppBar(title: 'Models'),
       body: SafeArea(
         child: controller.scanning
             ? const Center(child: CircularProgressIndicator())
             : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 104),
+                padding: const EdgeInsets.only(bottom: 32),
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: scheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.lock_outline,
-                          color: scheme.onSecondaryContainer,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Download one model to rewrite privately, even when '
-                            'you are offline.',
-                            style: TextStyle(
-                              color: scheme.onSecondaryContainer,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  const PageNote(
+                    'Download one model to rewrite privately, even when you '
+                    'are offline.',
                   ),
-                  const SizedBox(height: 16),
-                  if (controller.error != null) ...[
-                    _ErrorBanner(message: controller.error!),
-                    const SizedBox(height: 12),
-                  ],
-                  for (final model in controller.catalog) ...[
-                    _ModelTile(
-                      model: model,
-                      installed: controller.isInstalled(model.id),
-                      selected: controller.selectedModelId == model.id,
-                      progress: controller.progressFor(model.id),
-                      downloadBlocked:
-                          controller.hasActiveDownload &&
-                          controller.activeDownloadId != model.id,
-                      deleteBlocked: rewrite.isRunning,
-                      onSelect: () => controller.selectModel(model),
-                      onDownload: () => controller.download(model),
-                      onCancel: () => controller.cancelDownload(model),
-                      onDelete: () =>
-                          _confirmDelete(context, controller, model),
+                  if (controller.error != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppTheme.margin,
+                      ),
+                      child: Notice(
+                        icon: Icons.error_outline,
+                        text: controller.error!,
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                  ],
+                  RowGroup(
+                    children: [
+                      for (final model in controller.catalog)
+                        _ModelTile(
+                          model: model,
+                          installed: controller.isInstalled(model.id),
+                          selected: controller.selectedModelId == model.id,
+                          progress: controller.progressFor(model.id),
+                          downloadBlocked:
+                              controller.hasActiveDownload &&
+                              controller.activeDownloadId != model.id,
+                          deleteBlocked: rewrite.isRunning,
+                          onSelect: () => controller.selectModel(model),
+                          onDownload: () => controller.download(model),
+                          onDelete: () =>
+                              _confirmDelete(context, controller, model),
+                        ),
+                    ],
+                  ),
                 ],
               ),
       ),
@@ -119,7 +105,6 @@ class _ModelTile extends StatelessWidget {
     required this.deleteBlocked,
     required this.onSelect,
     required this.onDownload,
-    required this.onCancel,
     required this.onDelete,
   });
 
@@ -131,12 +116,12 @@ class _ModelTile extends StatelessWidget {
   final bool deleteBlocked;
   final VoidCallback onSelect;
   final VoidCallback onDownload;
-  final VoidCallback onCancel;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final prog = progress;
     final downloading = prog != null && prog.isRunning;
     final failed = prog?.status == DownloadStatus.failed;
@@ -144,147 +129,107 @@ class _ModelTile extends StatelessWidget {
     return Semantics(
       container: true,
       identifier: 'model_tile_${model.id}',
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: scheme.primaryContainer,
-                    child: Icon(
-                      model.familyIcon,
-                      size: 20,
-                      color: scheme.onPrimaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.margin,
+          16,
+          AppTheme.margin,
+          16,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(model.name, style: theme.textTheme.titleMedium),
+                if (installed && selected)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.check_circle, size: 16),
+                      const SizedBox(width: 4),
+                      Text('In use', style: theme.textTheme.titleSmall),
+                    ],
+                  )
+                else if (model.isDefault)
+                  Text(
+                    'Recommended',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              model.name,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            if (model.isDefault) ...[
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: scheme.primary,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  'Recommended',
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(
-                                        color: scheme.onPrimary,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.2,
-                                      ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${_descriptor(model)} · ${_mb(model.sizeMb)} · ${model.languages.join(', ')}',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${model.parameters} · ${model.quant}',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                      ],
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${_mb(model.sizeMb)} · ${_descriptor(model)}\n'
+              '${model.languages.join(', ')} · ${model.parameters} · '
+              '${model.quant}',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontSize: 14,
+                height: 1.4,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (downloading)
+              _DownloadProgress(progress: prog)
+            else if (failed) ...[
+              Notice(
+                icon: Icons.error_outline,
+                text: prog?.error ?? 'Download failed.',
+              ),
+              const SizedBox(height: 10),
+              Semantics(
+                identifier: 'model_retry_${model.id}',
+                child: OutlinedButton.icon(
+                  onPressed: downloadBlocked ? null : onDownload,
+                  icon: const Icon(Icons.refresh, size: 20),
+                  label: const Text('Retry download'),
+                ),
+              ),
+            ] else if (installed)
+              Wrap(
+                spacing: 10,
+                children: [
+                  if (!selected)
+                    Semantics(
+                      identifier: 'model_select_${model.id}',
+                      child: OutlinedButton(
+                        onPressed: onSelect,
+                        child: const Text('Use model'),
+                      ),
+                    ),
+                  Semantics(
+                    identifier: 'model_delete_${model.id}',
+                    child: Tooltip(
+                      message: deleteBlocked
+                          ? 'Stop the current rewrite before deleting models'
+                          : 'Delete from device',
+                      child: OutlinedButton.icon(
+                        onPressed: deleteBlocked ? null : onDelete,
+                        icon: const Icon(Icons.delete_outline, size: 20),
+                        label: const Text('Delete'),
+                      ),
                     ),
                   ),
                 ],
+              )
+            else
+              Semantics(
+                identifier: 'model_download_${model.id}',
+                child: OutlinedButton.icon(
+                  onPressed: downloadBlocked ? null : onDownload,
+                  icon: const Icon(Icons.download_outlined, size: 20),
+                  label: Text(
+                    downloadBlocked ? 'Finish current download' : 'Download',
+                  ),
+                ),
               ),
-              const SizedBox(height: 12),
-              if (downloading) ...[
-                _DownloadProgress(progress: prog),
-              ] else if (failed) ...[
-                Text(
-                  prog?.error ?? 'Download failed.',
-                  style: TextStyle(color: scheme.error),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: Semantics(
-                    identifier: 'model_retry_${model.id}',
-                    child: FilledButton.tonalIcon(
-                      onPressed: downloadBlocked ? null : onDownload,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Retry download'),
-                    ),
-                  ),
-                ),
-              ] else if (installed) ...[
-                Row(
-                  children: [
-                    if (selected)
-                      const Chip(
-                        avatar: Icon(Icons.check_circle, size: 16),
-                        label: Text('Active'),
-                      )
-                    else
-                      Semantics(
-                        identifier: 'model_select_${model.id}',
-                        child: OutlinedButton(
-                          onPressed: onSelect,
-                          child: const Text('Use model'),
-                        ),
-                      ),
-                    const Spacer(),
-                    Semantics(
-                      identifier: 'model_delete_${model.id}',
-                      child: IconButton(
-                        tooltip: deleteBlocked
-                            ? 'Stop the current rewrite before deleting models'
-                            : 'Delete from device',
-                        onPressed: deleteBlocked ? null : onDelete,
-                        icon: const Icon(Icons.delete_outline),
-                      ),
-                    ),
-                  ],
-                ),
-              ] else ...[
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Semantics(
-                    identifier: 'model_download_${model.id}',
-                    child: OutlinedButton.icon(
-                      onPressed: downloadBlocked ? null : onDownload,
-                      icon: const Icon(Icons.download_outlined, size: 18),
-                      label: Text(
-                        downloadBlocked
-                            ? 'Finish current download'
-                            : 'Download',
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
+          ],
         ),
       ),
     );
@@ -296,39 +241,9 @@ class _ModelTile extends StatelessWidget {
   }
 
   String _descriptor(AiModel model) {
-    if (model.sizeMb <= 900) return 'Small model · speed varies by phone';
-    if (model.sizeMb >= 2500) return 'Highest quality · needs more memory';
-    return 'Larger model · speed varies by phone';
-  }
-}
-
-class _ErrorBanner extends StatelessWidget {
-  const _ErrorBanner({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.errorContainer,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            Icon(Icons.error_outline, color: scheme.onErrorContainer),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                message,
-                style: TextStyle(color: scheme.onErrorContainer),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    if (model.sizeMb <= 900) return 'Small, for most phones';
+    if (model.sizeMb >= 2500) return 'Highest quality, needs more memory';
+    return 'Larger, slower on older phones';
   }
 }
 
@@ -348,12 +263,6 @@ class _DownloadProgress extends StatelessWidget {
       children: [
         Row(
           children: [
-            const SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 verifying ? 'Checking the download' : 'Downloading model',
@@ -382,7 +291,7 @@ class _DownloadProgress extends StatelessWidget {
           ],
         ),
         Padding(
-          padding: const EdgeInsets.only(left: 24, bottom: 8),
+          padding: const EdgeInsets.only(bottom: 10),
           child: Text(
             verifying
                 ? 'Verifying the file is complete and undamaged…'
@@ -392,13 +301,9 @@ class _DownloadProgress extends StatelessWidget {
             ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(
-            value: verifying ? null : progress.fraction,
-            minHeight: 6,
-            backgroundColor: scheme.surfaceContainerHigh,
-          ),
+        LinearProgressIndicator(
+          value: verifying ? null : progress.fraction,
+          minHeight: 4,
         ),
       ],
     );

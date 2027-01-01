@@ -1,208 +1,171 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/app_messenger.dart';
+import '../core/app_theme.dart';
 import '../state/speech_controller.dart';
+import 'page_parts.dart';
 
-/// Large microphone button for voice input.
+/// Square microphone button that sits beside the main action.
 ///
-/// Tap to start, tap again to finish. Shows an animated pulse while
-/// recording. If the platform has no on-device speech support yet, it
-/// explains that clearly.
-class MicButton extends StatefulWidget {
-  const MicButton({super.key, this.size = 56, this.onResult, this.onError});
+/// Tap to start, tap again to finish. What it is doing is spelled out by
+/// [MicStatus], which takes no space while there is nothing to say.
+class MicButton extends StatelessWidget {
+  const MicButton({super.key, this.size = 52, this.onResult});
 
   final double size;
 
   /// Called with the final transcript when dictation completes.
   final ValueChanged<String>? onResult;
 
-  final ValueChanged<String>? onError;
-
   @override
-  State<MicButton> createState() => _MicButtonState();
+  Widget build(BuildContext context) {
+    final controller = context.watch<SpeechController>();
+    final scheme = Theme.of(context).colorScheme;
+    final phase = controller.phase;
+    final recording = controller.isRecording;
+    final canTap = phase == SpeechPhase.idle || recording;
+    final unsupported =
+        phase == SpeechPhase.idle &&
+        controller.availability == SpeechAvailability.unsupported;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppTheme.radius),
+      side: BorderSide(color: recording ? scheme.primary : scheme.outline),
+    );
+
+    final label = recording
+        ? 'Stop recording and transcribe'
+        : 'Start voice dictation';
+    return Semantics(
+      button: true,
+      enabled: canTap,
+      identifier: 'speech_button',
+      label: label,
+      value: _phaseLabel(phase, controller.downloadSize),
+      excludeSemantics: true,
+      onTap: canTap ? () => _tap(context, unsupported: unsupported) : null,
+      child: Tooltip(
+        message: recording ? 'Stop' : 'Dictate',
+        child: Material(
+          color: recording ? scheme.primary : scheme.surface,
+          shape: shape,
+          child: InkWell(
+            customBorder: shape,
+            onTap: canTap
+                ? () => _tap(context, unsupported: unsupported)
+                : null,
+            child: SizedBox.square(
+              dimension: size,
+              child: canTap
+                  ? Icon(
+                      recording
+                          ? Icons.stop
+                          : unsupported
+                          ? Icons.mic_off_outlined
+                          : Icons.mic_none,
+                      color: recording ? scheme.onPrimary : scheme.onSurface,
+                    )
+                  : const Center(child: ButtonSpinner()),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _tap(BuildContext context, {required bool unsupported}) {
+    final controller = context.read<SpeechController>();
+    if (unsupported) {
+      final reason = controller.lastError;
+      showAppSnackBar(reason.isEmpty ? 'Voice input unavailable' : reason);
+    } else if (controller.isRecording) {
+      _stop(controller);
+    } else {
+      controller.start();
+    }
+  }
+
+  Future<void> _stop(SpeechController controller) async {
+    final result = await controller.stopAndTranscribe();
+    if (result.text.isNotEmpty) onResult?.call(result.text);
+  }
 }
 
-class _MicButtonState extends State<MicButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  );
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
+/// What dictation is doing, or why it didn't work. Empty while idle.
+class MicStatus extends StatelessWidget {
+  const MicStatus({super.key});
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<SpeechController>();
-    final isRecording = controller.isRecording;
+    final theme = Theme.of(context);
     final phase = controller.phase;
-    final canTap = phase == SpeechPhase.idle || phase == SpeechPhase.recording;
-    final scheme = Theme.of(context).colorScheme;
-    final availability = controller.availability;
-    final unavailable =
-        phase == SpeechPhase.idle &&
-        availability != SpeechAvailability.available;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
 
-    if (unavailable) {
-      return VoiceAvailabilityPanel(
-        availability: availability,
-        message: controller.lastError,
-        onRetry: availability == SpeechAvailability.retryableFailure
-            ? () => _start(context)
-            : null,
+    if (phase == SpeechPhase.idle) {
+      if (controller.availability == SpeechAvailability.retryableFailure) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: VoiceAvailabilityPanel(
+            availability: controller.availability,
+            message: controller.lastError,
+            onRetry: controller.start,
+          ),
+        );
+      }
+      if (controller.lastError.isEmpty ||
+          controller.availability == SpeechAvailability.unsupported) {
+        return const SizedBox.shrink();
+      }
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(
+          controller.lastError,
+          style: muted?.copyWith(color: theme.colorScheme.onSurface),
+        ),
       );
     }
 
-    if (isRecording) {
-      if (!_pulse.isAnimating) _pulse.repeat();
-    } else {
-      _pulse.reset();
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AnimatedBuilder(
-          animation: _pulse,
-          builder: (context, _) {
-            final t = isRecording ? 1.0 + (_pulse.value * 0.35) : 1.0;
-            final opacity = isRecording ? (1 - _pulse.value) * 0.35 : 0.0;
-            final pulseSize = widget.size * 1.35;
-            return SizedBox(
-              width: pulseSize,
-              height: pulseSize,
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  if (isRecording)
-                    Container(
-                      width: widget.size * t,
-                      height: widget.size * t,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: scheme.error.withValues(alpha: opacity),
-                      ),
-                    ),
-                  Semantics(
-                    button: true,
-                    enabled: canTap,
-                    identifier: 'speech_button',
-                    label: isRecording
-                        ? 'Stop recording and transcribe'
-                        : 'Start voice dictation',
-                    value: _phaseLabel(phase, controller.downloadSize),
-                    child: Material(
-                      shape: const CircleBorder(),
-                      color: isRecording ? scheme.error : scheme.primary,
-                      elevation: 6,
-                      shadowColor: scheme.primary.withValues(alpha: 0.4),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: !canTap
-                            ? null
-                            : isRecording
-                            ? () => _stop(context)
-                            : () => _start(context),
-                        child: SizedBox(
-                          width: widget.size,
-                          height: widget.size,
-                          child: Icon(
-                            isRecording ? Icons.stop : Icons.mic,
-                            color: scheme.onPrimary,
-                            size: widget.size * 0.42,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 12),
-        Text(
-          _phaseLabel(phase, controller.downloadSize),
-          textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        if (phase == SpeechPhase.initializing ||
-            phase == SpeechPhase.downloadingModel ||
-            phase == SpeechPhase.transcribing) ...[
-          const SizedBox(height: 8),
-          SizedBox(
-            width: 180,
-            child: LinearProgressIndicator(
-              value: controller.progress > 0 ? controller.progress : null,
-            ),
+    final working =
+        phase == SpeechPhase.initializing ||
+        phase == SpeechPhase.downloadingModel ||
+        phase == SpeechPhase.transcribing;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _phaseLabel(phase, controller.downloadSize),
+            style: theme.textTheme.titleSmall,
           ),
-          if (phase == SpeechPhase.downloadingModel) ...[
-            const SizedBox(height: 6),
-            Text(
-              'One-time download · keep this screen open',
-              textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          if (phase == SpeechPhase.downloadingModel)
+            Text('One-time download · keep this screen open', style: muted),
+          if (working) ...[
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+              value: controller.progress > 0 ? controller.progress : null,
             ),
           ],
         ],
-        if (controller.lastError.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Text(
-              controller.lastError,
-              textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.error),
-            ),
-          ),
-        ],
-      ],
+      ),
     );
   }
-
-  Future<void> _start(BuildContext context) async {
-    final controller = context.read<SpeechController>();
-    await controller.start();
-    if (controller.lastError.isNotEmpty) {
-      widget.onError?.call(controller.lastError);
-    }
-  }
-
-  Future<void> _stop(BuildContext context) async {
-    final controller = context.read<SpeechController>();
-    if (!controller.isRecording) return;
-    final result = await controller.stopAndTranscribe();
-    if (!mounted) return;
-    if (result.text.isNotEmpty) {
-      widget.onResult?.call(result.text);
-    }
-  }
-
-  String _phaseLabel(SpeechPhase phase, String downloadSize) => switch (phase) {
-    SpeechPhase.idle => 'Tap to dictate',
-    SpeechPhase.requestingPermission => 'Checking microphone access…',
-    SpeechPhase.downloadingModel =>
-      downloadSize.isEmpty
-          ? 'Downloading the voice model…'
-          : 'Downloading the voice model ($downloadSize)…',
-    SpeechPhase.initializing => 'Preparing voice input…',
-    SpeechPhase.recording => 'Tap to stop',
-    SpeechPhase.transcribing => 'Transcribing…',
-  };
 }
+
+String _phaseLabel(SpeechPhase phase, String downloadSize) => switch (phase) {
+  SpeechPhase.idle => 'Tap to dictate',
+  SpeechPhase.requestingPermission => 'Checking microphone access…',
+  SpeechPhase.downloadingModel =>
+    downloadSize.isEmpty
+        ? 'Downloading the voice model…'
+        : 'Downloading the voice model ($downloadSize)…',
+  SpeechPhase.initializing => 'Preparing voice input…',
+  SpeechPhase.recording => 'Listening. Tap the button to stop.',
+  SpeechPhase.transcribing => 'Transcribing…',
+};
 
 @visibleForTesting
 class VoiceAvailabilityPanel extends StatelessWidget {
@@ -232,8 +195,7 @@ class VoiceAvailabilityPanel extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: scheme.outlineVariant),
+          borderRadius: BorderRadius.circular(AppTheme.radius),
         ),
         child: Row(
           children: [

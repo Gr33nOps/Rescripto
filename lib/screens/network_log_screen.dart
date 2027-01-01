@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/app_theme.dart';
 import '../models/network_log_entry.dart';
 import '../services/network/network_log.dart';
+import '../widgets/page_parts.dart';
 
 /// The proof screen: every request `NetworkGuard` has let through, blocked,
 /// or logged as cancelled/failed, since the log started keeping rows.
@@ -56,93 +58,34 @@ class _NetworkLogScreenState extends State<NetworkLogScreen> {
             final entries = snapshot.data!;
             return RefreshIndicator(
               onRefresh: _refresh,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                children: [
-                  _Footer(empty: entries.isEmpty),
-                  const SizedBox(height: 12),
-                  if (entries.isEmpty)
-                    const _EmptyState()
-                  else
-                    for (final entry in entries) ...[
-                      _LogTile(entry: entry),
-                      const SizedBox(height: 8),
-                    ],
-                ],
+              child: ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.only(bottom: 24),
+                itemCount: entries.isEmpty ? 2 : entries.length + 1,
+                separatorBuilder: (_, index) => index == 0
+                    ? const SizedBox.shrink()
+                    : const Divider(
+                        indent: AppTheme.margin,
+                        endIndent: AppTheme.margin,
+                      ),
+                itemBuilder: (_, index) => index == 0
+                    ? const PageNote(
+                        'The host and path of each network request Rescripto '
+                        'made. Headers, request bodies, query strings and '
+                        'credentials are never stored.',
+                      )
+                    : entries.isEmpty
+                    ? const EmptyMessage(
+                        title: 'Nothing logged yet',
+                        text:
+                            'Requests will appear here when Rescripto sends '
+                            'or blocks them.',
+                      )
+                    : _LogTile(entry: entries[index - 1]),
               ),
             );
           },
         ),
-      ),
-    );
-  }
-}
-
-class _Footer extends StatelessWidget {
-  const _Footer({required this.empty});
-
-  final bool empty;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline, color: scheme.onSecondaryContainer),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'This log shows the host and path for network requests made by '
-              'Rescripto. It never stores headers, request bodies, query '
-              'strings, or credentials.',
-              style: TextStyle(
-                color: scheme.onSecondaryContainer,
-                fontSize: 13,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48),
-      child: Column(
-        children: [
-          Icon(
-            Icons.wifi_off_outlined,
-            size: 40,
-            color: scheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Nothing logged yet',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Requests will appear here when Rescripto sends or blocks them.',
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        ],
       ),
     );
   }
@@ -170,22 +113,20 @@ class _LogTile extends StatelessWidget {
       ),
     };
 
-    return Card(
-      child: ListTile(
-        leading: Icon(icon, color: color),
-        title: Text('${entry.method} ${entry.host}${entry.path}'),
-        subtitle: Text(
-          [
-            entry.purpose ?? _featureLabel(entry.feature.name),
-            _outcomeLabel(entry.outcome),
-            if (entry.statusCode != null) 'HTTP ${entry.statusCode}',
-            if (entry.duration != null) '${entry.duration!.inMilliseconds}ms',
-          ].join(' · '),
-        ),
-        trailing: Text(
-          _relativeTime(entry.startedAt),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
+    return ListTile(
+      leading: Icon(icon, color: color),
+      title: Text('${entry.method} ${entry.host}${entry.path}'),
+      subtitle: Text(
+        [
+          entry.purpose ?? _featureLabel(entry.feature.name),
+          _outcomeLabel(entry.outcome),
+          if (entry.statusCode != null) 'HTTP ${entry.statusCode}',
+          if (entry.duration != null) '${entry.duration!.inMilliseconds}ms',
+        ].join(' · '),
+      ),
+      trailing: Text(
+        _relativeTime(entry.startedAt),
+        style: Theme.of(context).textTheme.bodySmall,
       ),
     );
   }

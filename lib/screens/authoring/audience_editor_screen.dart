@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_messenger.dart';
 import '../../models/audience_tag.dart';
 import '../../services/config_store.dart';
+import '../../widgets/page_parts.dart';
 
 /// Create or edit one audience tag.
 ///
@@ -22,7 +23,9 @@ class AudienceEditorScreen extends StatefulWidget {
 }
 
 class _AudienceEditorScreenState extends State<AudienceEditorScreen> {
-  late final _labelController = TextEditingController(text: widget.existing?.label ?? '');
+  late final _labelController = TextEditingController(
+    text: widget.existing?.label ?? '',
+  );
   bool _saving = false;
 
   @override
@@ -35,7 +38,6 @@ class _AudienceEditorScreenState extends State<AudienceEditorScreen> {
   Widget build(BuildContext context) {
     final existing = widget.existing;
     final isNew = existing == null;
-    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -54,30 +56,15 @@ class _AudienceEditorScreenState extends State<AudienceEditorScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
             if (!isNew && existing.isBuiltin) ...[
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: scheme.tertiaryContainer,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.info_outline, color: scheme.onTertiaryContainer),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'This audience comes with Rescripto. Once you rename '
-                        'it, app updates won’t change it. Reset to default '
-                        'brings back the original.',
-                        style: TextStyle(color: scheme.onTertiaryContainer, fontSize: 13),
-                      ),
-                    ),
-                  ],
-                ),
+              Notice(
+                icon: Icons.info_outline,
+                text:
+                    'This audience comes with Rescripto. Once you rename '
+                    'it, app updates won’t change it. Reset to default '
+                    'brings back the original.',
               ),
               const SizedBox(height: 16),
             ],
@@ -91,8 +78,8 @@ class _AudienceEditorScreenState extends State<AudienceEditorScreen> {
                   hintText: 'my team, a landlord, new customers',
                   // The label is dropped into the prompt as "written for
                   // <label>", which is why lowercase phrases read best.
-                  helperText: 'Who the text is for. It completes “Written for …”.',
-                  border: OutlineInputBorder(),
+                  helperText:
+                      'Who the text is for. It completes “Written for …”.',
                 ),
               ),
             ),
@@ -102,11 +89,7 @@ class _AudienceEditorScreenState extends State<AudienceEditorScreen> {
               child: FilledButton.icon(
                 onPressed: _saving ? null : () => _save(context),
                 icon: _saving
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const ButtonSpinner()
                     : const Icon(Icons.save_outlined),
                 label: Text(isNew ? 'Create audience' : 'Save'),
               ),
@@ -155,12 +138,17 @@ class _AudienceEditorScreenState extends State<AudienceEditorScreen> {
     if (context.mounted) Navigator.of(context).pop();
   }
 
-  Future<void> _confirmDelete(BuildContext context, AudienceTag existing) async {
+  Future<void> _confirmDelete(
+    BuildContext context,
+    AudienceTag existing,
+  ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          existing.isBuiltin ? 'Remove ${existing.label}?' : 'Delete ${existing.label}?',
+          existing.isBuiltin
+              ? 'Remove ${existing.label}?'
+              : 'Delete ${existing.label}?',
         ),
         content: Text(
           existing.isBuiltin

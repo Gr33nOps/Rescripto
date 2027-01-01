@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../core/app_messenger.dart';
 import '../models/rewrite_result.dart';
 import '../services/language_fidelity.dart';
+import 'page_parts.dart';
 
 /// Displays the rewrite result with original/rewritten toggle,
 /// alternatives, copy and share actions.
@@ -68,7 +69,8 @@ class _ResultViewState extends State<ResultView> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final outputs = widget.result.outputs;
     final selectedIndex = outputs.isEmpty
         ? 0
@@ -79,144 +81,129 @@ class _ResultViewState extends State<ResultView> {
         ? 'No rewrite output was produced.'
         : outputs[selectedIndex].text;
 
-    return Card(
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
-                'Rewrite result',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (outputs.length > 1)
-                    Semantics(
-                      identifier: 'variant_selector',
-                      child: SegmentedButton<int>(
-                        segments: [
-                          for (var i = 0; i < outputs.length; i++)
-                            ButtonSegment(
-                              value: i,
-                              label: Semantics(
-                                identifier: 'variant_${i + 1}',
-                                child: Text('V${i + 1}'),
-                              ),
-                            ),
-                        ],
-                        selected: {selectedIndex},
-                        showSelectedIcon: false,
-                        onSelectionChanged: (s) {
-                          setState(() => _variantIndex = s.first);
-                          _notifySelection(s.first);
-                        },
-                        style: const ButtonStyle(
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ),
-                    ),
-                  Semantics(
-                    identifier: 'result_view_toggle',
-                    child: SegmentedButton<bool>(
-                      segments: [
+              Text('Rewrite result', style: theme.textTheme.titleMedium),
+              if (outputs.length > 1)
+                Semantics(
+                  identifier: 'variant_selector',
+                  child: SegmentedButton<int>(
+                    segments: [
+                      for (var i = 0; i < outputs.length; i++)
                         ButtonSegment(
-                          value: true,
+                          value: i,
                           label: Semantics(
-                            identifier: 'show_original',
-                            child: const Text('Original'),
+                            identifier: 'variant_${i + 1}',
+                            child: Text('V${i + 1}'),
                           ),
                         ),
-                        ButtonSegment(
-                          value: false,
-                          label: Semantics(
-                            identifier: 'show_rewrite',
-                            child: const Text('Rewrite'),
-                          ),
-                        ),
-                      ],
-                      selected: {_showOriginal},
-                      showSelectedIcon: false,
-                      onSelectionChanged: (s) =>
-                          setState(() => _showOriginal = s.first),
-                      style: const ButtonStyle(
-                        visualDensity: VisualDensity.compact,
+                    ],
+                    selected: {selectedIndex},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (s) {
+                      setState(() => _variantIndex = s.first);
+                      _notifySelection(s.first);
+                    },
+                    style: const ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ),
+              Semantics(
+                identifier: 'result_view_toggle',
+                child: SegmentedButton<bool>(
+                  segments: [
+                    ButtonSegment(
+                      value: true,
+                      label: Semantics(
+                        identifier: 'show_original',
+                        child: const Text('Original'),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                constraints: const BoxConstraints(minHeight: 120),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: SelectableText(
-                  text,
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    height: 1.5,
-                    color: _showOriginal
-                        ? scheme.onSurfaceVariant
-                        : scheme.onSurface,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (!_showOriginal && outputs.isNotEmpty) ...[
-                if (LanguageFidelity.detailsMayHaveChanged(
-                  widget.result.request.sourceText,
-                  text,
-                )) ...[
-                  const _DetailsChangedNotice(),
-                  const SizedBox(height: 12),
-                ],
-                Text(
-                  'Check this against your original before sending. AI can '
-                  'change who does what, names, dates or numbers.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Semantics(
-                    label: 'Copy displayed text',
-                    identifier: 'copy_result',
-                    child: IconButton(
-                      tooltip: 'Copy',
-                      onPressed: () => _copy(text),
-                      icon: const Icon(Icons.copy_outlined),
+                    ButtonSegment(
+                      value: false,
+                      label: Semantics(
+                        identifier: 'show_rewrite',
+                        child: const Text('Rewrite'),
+                      ),
                     ),
+                  ],
+                  selected: {_showOriginal},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (s) =>
+                      setState(() => _showOriginal = s.first),
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
                   ),
-                  Semantics(
-                    label: 'Share displayed text',
-                    identifier: 'share_result',
-                    child: IconButton(
-                      tooltip: 'Share',
-                      onPressed: () => _share(text),
-                      icon: const Icon(Icons.share_outlined),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 14),
+          SelectableText(
+            text,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              color: _showOriginal ? scheme.onSurfaceVariant : scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (!_showOriginal &&
+              outputs.isNotEmpty &&
+              LanguageFidelity.detailsMayHaveChanged(
+                widget.result.request.sourceText,
+                text,
+              )) ...[
+            const Notice(
+              icon: Icons.info_outline,
+              text:
+                  'A number, time or detail may have changed. Compare this '
+                  'with your original.',
+            ),
+            const SizedBox(height: 16),
+          ],
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              Semantics(
+                label: 'Copy displayed text',
+                identifier: 'copy_result',
+                child: OutlinedButton.icon(
+                  onPressed: () => _copy(text),
+                  icon: const Icon(Icons.copy_outlined, size: 20),
+                  label: const Text('Copy'),
+                ),
+              ),
+              Semantics(
+                label: 'Share displayed text',
+                identifier: 'share_result',
+                child: OutlinedButton.icon(
+                  onPressed: () => _share(text),
+                  icon: const Icon(Icons.share_outlined, size: 20),
+                  label: const Text('Share'),
+                ),
+              ),
+            ],
+          ),
+          if (!_showOriginal && outputs.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Check this against your original before sending. AI can '
+              'change who does what, names, dates or numbers.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -230,35 +217,6 @@ class _ResultViewState extends State<ResultView> {
   Future<void> _share(String text) async {
     await SharePlus.instance.share(
       ShareParams(text: text, subject: 'Rewritten with Rescripto'),
-    );
-  }
-}
-
-class _DetailsChangedNotice extends StatelessWidget {
-  const _DetailsChangedNotice();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: scheme.tertiaryContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.info_outline, color: scheme.onTertiaryContainer),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'A number, time or detail may have changed. Compare this with '
-              'your original.',
-              style: TextStyle(color: scheme.onTertiaryContainer, fontSize: 13),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

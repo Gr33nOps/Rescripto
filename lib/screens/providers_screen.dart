@@ -7,6 +7,8 @@ import '../services/credentials/credential_store.dart';
 import '../services/providers/provider_registry.dart';
 import '../services/routing/target_router.dart';
 import '../state/settings_controller.dart';
+import '../widgets/page_parts.dart';
+import '../widgets/settings_tiles.dart';
 import 'provider_edit_screen.dart';
 
 /// Configured cloud providers: which are set up, whether each has a key,
@@ -22,7 +24,6 @@ class ProvidersScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final registry = context.watch<ProviderRegistry>();
-    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Cloud providers')),
@@ -36,53 +37,27 @@ class ProvidersScreen extends StatelessWidget {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+          padding: const EdgeInsets.only(bottom: 96),
           children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: scheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.info_outline, color: scheme.onSecondaryContainer),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'A configured provider only receives text when you '
-                      'pick it in Cloud or Hybrid mode, and only if Cloud '
-                      'rewriting is on in Privacy settings.',
-                      style: TextStyle(
-                        color: scheme.onSecondaryContainer,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            const PageNote(
+              'A provider only receives text when you pick it in Cloud or '
+              'Hybrid mode, and only if Cloud rewriting is on in Privacy '
+              'settings.',
             ),
-            const SizedBox(height: 16),
             if (registry.configs.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 32),
-                child: Center(
-                  child: Text(
-                    'No cloud providers yet.\nTap Add provider to connect one.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
+              const EmptyMessage(
+                title: 'No cloud providers yet',
+                text: 'Add one to rewrite with a larger model.',
               )
             else ...[
-              const _ActiveCloudModelCard(),
-              const SizedBox(height: 16),
-              for (final config in registry.configs) ...[
-                _ProviderTile(config: config),
-                const SizedBox(height: 8),
-              ],
+              const _ActiveCloudModelTile(),
+              const SectionTitle('Your providers'),
+              RowGroup(
+                children: [
+                  for (final config in registry.configs)
+                    _ProviderTile(config: config),
+                ],
+              ),
             ],
           ],
         ),
@@ -101,7 +76,6 @@ class ProvidersScreen extends StatelessWidget {
             Semantics(
               identifier: 'provider_preset_${preset.id}',
               child: ListTile(
-                leading: const Icon(Icons.cloud_outlined),
                 title: Text(preset.displayName),
                 subtitle: Text(
                   preset.editableBaseUrl ? 'Custom base URL' : preset.baseUrl,
@@ -128,17 +102,16 @@ class ProvidersScreen extends StatelessWidget {
 /// unusable before was exactly a disagreement of that kind, with a provider
 /// visibly configured and passing its connection test while routing reported
 /// "no cloud provider configured".
-class _ActiveCloudModelCard extends StatelessWidget {
-  const _ActiveCloudModelCard();
+class _ActiveCloudModelTile extends StatelessWidget {
+  const _ActiveCloudModelTile();
 
   @override
   Widget build(BuildContext context) {
     // Watched, not read: changing the selection writes through
-    // SettingsController, and this card has to repaint when it does.
+    // SettingsController, and this row has to repaint when it does.
     context.watch<SettingsController>();
     final registry = context.watch<ProviderRegistry>();
     final router = context.read<TargetRouter>();
-    final scheme = Theme.of(context).colorScheme;
 
     final provider = router.effectiveCloudProvider;
     final modelRef = provider == null
@@ -154,16 +127,13 @@ class _ActiveCloudModelCard extends StatelessWidget {
       (final p?, final m?) => '${p.displayName} · $m',
     };
 
-    return Card(
-      child: Semantics(
-        identifier: 'provider_active_model_card',
-        child: ListTile(
-          leading: Icon(Icons.auto_awesome_outlined, color: scheme.primary),
-          title: const Text('Used for cloud rewriting'),
-          subtitle: Text(subtitle),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: registry.enabledConfigs.isEmpty ? null : () => _pick(context),
-        ),
+    return Semantics(
+      identifier: 'provider_active_model_card',
+      child: NavTile(
+        icon: Icons.cloud_outlined,
+        title: 'Used for cloud rewriting',
+        subtitle: subtitle,
+        onTap: registry.enabledConfigs.isEmpty ? null : () => _pick(context),
       ),
     );
   }
@@ -183,7 +153,7 @@ class _ActiveCloudModelCard extends StatelessWidget {
             expand: false,
             builder: (_, scrollController) => ListView(
               controller: scrollController,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
               children: [
                 Text(
                   'Choose a model',
@@ -246,37 +216,34 @@ class _ProviderTile extends StatelessWidget {
     final registry = context.read<ProviderRegistry>();
     final credentialStore = context.read<CredentialStore>();
 
-    return Card(
-      child: Semantics(
-        identifier: 'provider_tile_${config.id}',
-        child: ListTile(
-          leading: const Icon(Icons.cloud_outlined),
-          title: Text(config.displayName),
-          subtitle: FutureBuilder<bool>(
-            future: credentialStore.has(config.credential),
-            builder: (context, snapshot) {
-              final hasKey = snapshot.data;
-              final keyLabel = hasKey == null
-                  ? 'Checking key…'
-                  : hasKey
-                  ? '•••• configured'
-                  : config.preset.requiresKey
-                  ? 'No key'
-                  : 'No key needed';
-              return Text('${config.preset.displayName} · $keyLabel');
-            },
+    return Semantics(
+      identifier: 'provider_tile_${config.id}',
+      child: ListTile(
+        title: Text(config.displayName),
+        subtitle: FutureBuilder<bool>(
+          future: credentialStore.has(config.credential),
+          builder: (context, snapshot) {
+            final hasKey = snapshot.data;
+            final keyLabel = hasKey == null
+                ? 'Checking key…'
+                : hasKey
+                ? 'Key saved'
+                : config.preset.requiresKey
+                ? 'No key'
+                : 'No key needed';
+            return Text('${config.preset.displayName} · $keyLabel');
+          },
+        ),
+        trailing: Semantics(
+          identifier: 'provider_enable_switch_${config.id}',
+          child: Switch(
+            value: config.enabled,
+            onChanged: (v) => registry.setEnabled(config.id, v),
           ),
-          trailing: Semantics(
-            identifier: 'provider_enable_switch_${config.id}',
-            child: Switch(
-              value: config.enabled,
-              onChanged: (v) => registry.setEnabled(config.id, v),
-            ),
-          ),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => ProviderEditScreen(existing: config),
-            ),
+        ),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ProviderEditScreen(existing: config),
           ),
         ),
       ),

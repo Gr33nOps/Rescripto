@@ -33,22 +33,22 @@ class ProcessingIndicator extends StatelessWidget {
     context.watch<NetworkPolicy>();
     final decision = context.watch<RewriteController>().routing;
     final scheme = Theme.of(context).colorScheme;
-    final blocked = decision.isBlocked;
 
-    return ActionChip(
-      avatar: Icon(_iconFor(decision), size: 16),
-      label: Text(_shortLabel(decision)),
-      labelStyle: TextStyle(
-        fontSize: 12,
-        color: blocked ? scheme.onErrorContainer : scheme.onSecondaryContainer,
+    return Semantics(
+      identifier: 'processing_mode_chip',
+      child: TextButton.icon(
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          foregroundColor: scheme.onSurface,
+          textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        onPressed: () => _showReason(decision),
+        icon: Icon(_iconFor(decision), size: 18),
+        label: Text(_shortLabel(decision)),
       ),
-      backgroundColor: blocked
-          ? scheme.errorContainer
-          : scheme.secondaryContainer,
-      side: BorderSide.none,
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      onPressed: () => _showReason(decision),
     );
   }
 

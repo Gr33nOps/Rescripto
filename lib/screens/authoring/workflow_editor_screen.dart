@@ -12,6 +12,7 @@ import '../../services/settings_service.dart';
 import '../../services/workflows/workflow_registry.dart';
 import '../../widgets/rewrite_controls.dart';
 import '../../widgets/tone_selector.dart';
+import '../../widgets/page_parts.dart';
 
 /// Create or edit a workflow: its name and ordered steps.
 ///
@@ -30,8 +31,12 @@ class WorkflowEditorScreen extends StatefulWidget {
 }
 
 class _WorkflowEditorScreenState extends State<WorkflowEditorScreen> {
-  late final _nameController = TextEditingController(text: widget.existing?.name ?? '');
-  late final List<WorkflowStep> _steps = List.of(widget.existing?.steps ?? const []);
+  late final _nameController = TextEditingController(
+    text: widget.existing?.name ?? '',
+  );
+  late final List<WorkflowStep> _steps = List.of(
+    widget.existing?.steps ?? const [],
+  );
   bool _saving = false;
 
   @override
@@ -60,27 +65,27 @@ class _WorkflowEditorScreenState extends State<WorkflowEditorScreen> {
             ),
         ],
       ),
-      floatingActionButton: Semantics(
-        identifier: 'workflow_editor_add_step',
-        child: FloatingActionButton.extended(
-          onPressed: () => _addStep(context),
-          icon: const Icon(Icons.add),
-          label: const Text('Add step'),
-        ),
-      ),
+      // With no steps yet, the list has its own "Add first step" button.
+      floatingActionButton: _steps.isEmpty
+          ? null
+          : Semantics(
+              identifier: 'workflow_editor_add_step',
+              child: FloatingActionButton.extended(
+                onPressed: () => _addStep(context),
+                icon: const Icon(Icons.add),
+                label: const Text('Add step'),
+              ),
+            ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
           children: [
             Semantics(
               identifier: 'workflow_editor_name',
               child: TextField(
                 controller: _nameController,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Workflow name',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: const InputDecoration(labelText: 'Workflow name'),
               ),
             ),
             const SizedBox(height: 20),
@@ -127,15 +132,14 @@ class _WorkflowEditorScreenState extends State<WorkflowEditorScreen> {
             Semantics(
               identifier: 'workflow_editor_save',
               child: FilledButton.icon(
-                onPressed: _saving || _nameController.text.trim().isEmpty || _steps.isEmpty
+                onPressed:
+                    _saving ||
+                        _nameController.text.trim().isEmpty ||
+                        _steps.isEmpty
                     ? null
                     : () => _save(context),
                 icon: _saving
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const ButtonSpinner()
                     : const Icon(Icons.save_outlined),
                 label: Text(isNew ? 'Create workflow' : 'Save'),
               ),
@@ -154,8 +158,12 @@ class _WorkflowEditorScreenState extends State<WorkflowEditorScreen> {
     // routable (e.g. no model installed yet) — a step still needs *some*
     // target to be well-formed, and the user can always edit it once
     // something is set up, the same way any other unready target surfaces.
-    final target = router.route(inputLength: 0).target ??
-        EngineTarget(engineId: 'local.llama', modelRef: settings.selectedModelId);
+    final target =
+        router.route(inputLength: 0).target ??
+        EngineTarget(
+          engineId: 'local.llama',
+          modelRef: settings.selectedModelId,
+        );
 
     final step = await showModalBottomSheet<WorkflowStep>(
       context: context,
@@ -212,12 +220,17 @@ class _WorkflowEditorScreenState extends State<WorkflowEditorScreen> {
     }
   }
 
-  Future<void> _confirmDelete(BuildContext context, WorkflowDefinition existing) async {
+  Future<void> _confirmDelete(
+    BuildContext context,
+    WorkflowDefinition existing,
+  ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('Delete "${existing.name}"?'),
-        content: const Text('This permanently deletes the workflow and its steps.'),
+        content: const Text(
+          'This permanently deletes the workflow and its steps.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -260,23 +273,38 @@ class _StepTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Semantics(
         identifier: 'workflow_editor_step_${step.id}',
-        child: Card(
-          child: ListTile(
-            leading: CircleAvatar(child: Text('${index + 1}')),
-            title: Text(tone.name),
-            subtitle: Text('${step.intensity.label} · ${step.length.label}'),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Semantics(
-                  identifier: 'workflow_editor_step_delete_${step.id}',
-                  child: IconButton(icon: const Icon(Icons.delete_outline), onPressed: onDelete),
-                ),
-                const Icon(Icons.drag_handle),
-              ],
-            ),
-            onTap: onTap,
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Text(
+            '${index + 1}',
+            style: Theme.of(context).textTheme.titleMedium,
           ),
+          title: Text(tone.name),
+          subtitle: Text('${step.intensity.label} · ${step.length.label}'),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                identifier: 'workflow_editor_step_delete_${step.id}',
+                child: IconButton(
+                  tooltip: 'Remove step',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: onDelete,
+                ),
+              ),
+              ReorderableDragStartListener(
+                index: index,
+                child: const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Icon(
+                    Icons.drag_handle,
+                    semanticLabel: 'Drag to reorder',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          onTap: onTap,
         ),
       ),
     );
@@ -311,7 +339,9 @@ class _StepEditorSheetState extends State<_StepEditorSheet> {
   Widget build(BuildContext context) {
     final audiences = context.watch<ConfigStore>().audiences;
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: DraggableScrollableSheet(
         initialChildSize: 0.85,
         minChildSize: 0.5,
@@ -319,9 +349,9 @@ class _StepEditorSheetState extends State<_StepEditorSheet> {
         expand: false,
         builder: (context, scrollController) => ListView(
           controller: scrollController,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
-            Text('Step', style: Theme.of(context).textTheme.titleMedium),
+            Text('Step', style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 12),
             Text('Tone', style: Theme.of(context).textTheme.labelLarge),
             const SizedBox(height: 8),
@@ -367,7 +397,6 @@ class _StepEditorSheetState extends State<_StepEditorSheet> {
                 controller: _instructionController,
                 decoration: const InputDecoration(
                   labelText: 'Extra instructions (optional)',
-                  border: OutlineInputBorder(),
                 ),
               ),
             ),

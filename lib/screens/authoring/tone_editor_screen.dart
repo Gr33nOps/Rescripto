@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_messenger.dart';
+import '../../core/app_theme.dart';
 import '../../core/icon_catalog.dart';
 import '../../engine/generation_options.dart';
 import '../../models/tone_preset.dart';
@@ -9,6 +10,7 @@ import '../../models/ui_mode.dart';
 import '../../services/config_store.dart';
 import '../../services/routing/target_router.dart';
 import '../../state/settings_controller.dart';
+import '../../widgets/page_parts.dart';
 
 /// Create or edit one tone preset.
 ///
@@ -90,33 +92,15 @@ class _ToneEditorScreenState extends State<ToneEditorScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
             if (!isNew && existing.isBuiltin) ...[
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: scheme.tertiaryContainer,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.info_outline, color: scheme.onTertiaryContainer),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'This tone comes with Rescripto. Once you edit it, app '
-                        'updates won’t change it. Reset to default brings back '
-                        'the latest built-in version.',
-                        style: TextStyle(
-                          color: scheme.onTertiaryContainer,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              Notice(
+                icon: Icons.info_outline,
+                text:
+                    'This tone comes with Rescripto. Once you edit it, app '
+                    'updates won’t change it. Reset to default brings back '
+                    'the latest built-in version.',
               ),
               const SizedBox(height: 16),
             ],
@@ -124,10 +108,7 @@ class _ToneEditorScreenState extends State<ToneEditorScreen> {
               identifier: 'tone_editor_name',
               child: TextField(
                 controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Name',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: const InputDecoration(labelText: 'Name'),
               ),
             ),
             const SizedBox(height: 16),
@@ -138,7 +119,6 @@ class _ToneEditorScreenState extends State<ToneEditorScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Short description',
                   hintText: 'Shown under the name in the tone list',
-                  border: OutlineInputBorder(),
                 ),
               ),
             ),
@@ -152,11 +132,11 @@ class _ToneEditorScreenState extends State<ToneEditorScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Instruction',
                   hintText: 'Warm but brief, like a note to a neighbor',
-                  helperText: 'Describe how it should sound. Rescripto still '
+                  helperText:
+                      'Describe how it should sound. Rescripto still '
                       'keeps your facts and meaning.',
                   helperMaxLines: 2,
                   alignLabelWithHint: true,
-                  border: OutlineInputBorder(),
                 ),
               ),
             ),
@@ -186,11 +166,18 @@ class _ToneEditorScreenState extends State<ToneEditorScreen> {
                 ),
               ],
             ),
-            Text(
-              'Predictable ←──────────── Creative',
+            DefaultTextStyle.merge(
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              child: const Row(
+                children: [
+                  Text('Predictable'),
+                  Spacer(),
+                  Text('Creative'),
+                  SizedBox(width: 44),
+                ],
+              ),
             ),
             if (isPro) ...[
               const SizedBox(height: 24),
@@ -289,7 +276,6 @@ class _ToneEditorScreenState extends State<ToneEditorScreen> {
                         controller: _stopSequenceController,
                         decoration: const InputDecoration(
                           hintText: 'Add a stop sequence',
-                          border: OutlineInputBorder(),
                           isDense: true,
                         ),
                         onSubmitted: (_) => _addStopSequence(),
@@ -299,7 +285,8 @@ class _ToneEditorScreenState extends State<ToneEditorScreen> {
                   const SizedBox(width: 8),
                   Semantics(
                     identifier: 'tone_editor_add_stop_sequence',
-                    child: IconButton.filledTonal(
+                    child: IconButton(
+                      tooltip: 'Add',
                       onPressed: _addStopSequence,
                       icon: const Icon(Icons.add),
                     ),
@@ -320,11 +307,7 @@ class _ToneEditorScreenState extends State<ToneEditorScreen> {
               child: FilledButton.icon(
                 onPressed: _saving ? null : () => _save(context),
                 icon: _saving
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const ButtonSpinner()
                     : const Icon(Icons.save_outlined),
                 label: Text(isNew ? 'Create tone' : 'Save'),
               ),
@@ -543,21 +526,23 @@ class _IconPickerState extends State<_IconPicker> {
               Semantics(
                 identifier: 'tone_editor_icon_$token',
                 label: token.replaceAll('_', ' '),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(24),
-                  onTap: () => widget.onSelected(token),
-                  child: CircleAvatar(
-                    radius: 22,
-                    backgroundColor: token == widget.selected
-                        ? scheme.primaryContainer
-                        : scheme.surfaceContainerHigh,
-                    child: Icon(
-                      IconCatalog.resolve(token),
-                      color: token == widget.selected
-                          ? scheme.onPrimaryContainer
-                          : scheme.onSurfaceVariant,
+                selected: token == widget.selected,
+                child: IconButton(
+                  isSelected: token == widget.selected,
+                  style: IconButton.styleFrom(
+                    fixedSize: const Size.square(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.radius),
                     ),
+                    backgroundColor: token == widget.selected
+                        ? scheme.primary
+                        : scheme.surfaceContainerHigh,
+                    foregroundColor: token == widget.selected
+                        ? scheme.onPrimary
+                        : scheme.onSurface,
                   ),
+                  onPressed: () => widget.onSelected(token),
+                  icon: Icon(IconCatalog.resolve(token)),
                 ),
               ),
           ],

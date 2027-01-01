@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/app_messenger.dart';
+import '../core/app_theme.dart';
 
 /// Shared building blocks for settings-style screens.
 ///
@@ -9,7 +10,12 @@ import '../core/app_messenger.dart';
 /// change) so `privacy_screen.dart`, `providers_screen.dart`, and anything
 /// after them aren't each growing their own copy.
 class LinkTile extends StatelessWidget {
-  const LinkTile({super.key, required this.icon, required this.label, required this.url});
+  const LinkTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.url,
+  });
 
   final IconData icon;
   final String label;
@@ -34,10 +40,9 @@ class LinkTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      contentPadding: EdgeInsets.zero,
       leading: Icon(icon),
       title: Text(label),
-      trailing: const Icon(Icons.open_in_new),
+      trailing: const Icon(Icons.open_in_new, size: 20),
       onTap: () => _open(context),
     );
   }
@@ -51,41 +56,75 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        title,
-        style: Theme.of(
-          context,
-        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.margin,
+        28,
+        AppTheme.margin,
+        4,
+      ),
+      child: Semantics(
+        header: true,
+        child: Text(title, style: Theme.of(context).textTheme.titleMedium),
       ),
     );
   }
 }
 
-class RadioTile extends StatelessWidget {
+/// One choice in a `RadioGroup<T>`.
+class RadioTile<T> extends StatelessWidget {
   const RadioTile({
     super.key,
-    required this.icon,
     required this.label,
     required this.value,
+    this.icon,
     this.subtitle,
   });
 
-  final IconData icon;
+  final IconData? icon;
   final String label;
-  final String value;
+  final T value;
   final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icon),
+      leading: icon == null ? null : Icon(icon),
       title: Text(label),
       subtitle: subtitle == null ? null : Text(subtitle!),
-      trailing: Radio<String>(value: value),
-      onTap: () => RadioGroup.maybeOf<String>(context)?.onChanged.call(value),
+      trailing: Radio<T>(
+        value: value,
+        // The whole row is the tap target.
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+      ),
+      onTap: () => RadioGroup.maybeOf<T>(context)?.onChanged.call(value),
     );
   }
+}
+
+/// A row that opens another screen.
+class NavTile extends StatelessWidget {
+  const NavTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: Icon(icon),
+    title: Text(title),
+    subtitle: subtitle == null ? null : Text(subtitle!),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: onTap,
+  );
 }
 
 class SliderTile extends StatelessWidget {
@@ -113,7 +152,7 @@ class SliderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(AppTheme.margin, 12, 8, 4),
       child: Row(
         children: [
           Icon(icon),
@@ -127,7 +166,9 @@ class SliderTile extends StatelessWidget {
                     Expanded(
                       child: Text(
                         label,
-                        style: Theme.of(context).textTheme.bodyMedium,
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -137,6 +178,7 @@ class SliderTile extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                    const SizedBox(width: 12),
                   ],
                 ),
                 Slider(

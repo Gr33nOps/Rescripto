@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/icon_catalog.dart';
+import '../../core/app_theme.dart';
 import '../../models/tone_preset.dart';
 import '../../services/config_store.dart';
 import 'tone_editor_screen.dart';
@@ -47,35 +48,55 @@ class _ToneListScreenState extends State<ToneListScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+          padding: const EdgeInsets.only(bottom: 96),
           children: [
-            ReorderableListView(
+            ReorderableListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              onReorderItem: (oldIndex, newIndex) => _reorder(context, tones, oldIndex, newIndex),
-              children: [
-                for (final tone in tones)
-                  Padding(
-                    key: ValueKey(tone.id),
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Semantics(
+              onReorderItem: (oldIndex, newIndex) =>
+                  _reorder(context, tones, oldIndex, newIndex),
+              itemCount: tones.length,
+              itemBuilder: (context, index) {
+                final tone = tones[index];
+                return Column(
+                  key: ValueKey(tone.id),
+                  children: [
+                    Semantics(
                       identifier: 'tone_list_item_${tone.id}',
-                      child: Card(
-                        child: ListTile(
-                          leading: Icon(IconCatalog.resolve(tone.iconToken)),
-                          title: Text(tone.name),
-                          subtitle: Text(
-                            tone.description.isEmpty ? tone.instruction : tone.description,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: const Icon(Icons.drag_handle),
-                          onTap: () => _openEditor(context, tone),
+                      child: ListTile(
+                        leading: Icon(IconCatalog.resolve(tone.iconToken)),
+                        title: Text(tone.name),
+                        subtitle: Text(
+                          tone.description.isEmpty
+                              ? tone.instruction
+                              : tone.description,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
+                        trailing: ReorderableDragStartListener(
+                          index: index,
+                          child: const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: Icon(
+                              Icons.drag_handle,
+                              semanticLabel: 'Drag to reorder',
+                            ),
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.only(
+                          left: AppTheme.margin,
+                          right: 8,
+                        ),
+                        onTap: () => _openEditor(context, tone),
                       ),
                     ),
-                  ),
-              ],
+                    const Divider(
+                      indent: AppTheme.margin,
+                      endIndent: AppTheme.margin,
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 16),
             _HiddenTonesSection(hidden: _hidden, onRestored: _refreshHidden),
@@ -86,9 +107,9 @@ class _ToneListScreenState extends State<ToneListScreen> {
   }
 
   Future<void> _openEditor(BuildContext context, TonePreset? tone) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => ToneEditorScreen(existing: tone)),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => ToneEditorScreen(existing: tone)));
     _refreshHidden();
   }
 
@@ -122,7 +143,6 @@ class _HiddenTonesSection extends StatelessWidget {
         if (tones.isEmpty) return const SizedBox.shrink();
         return ExpansionTile(
           title: Text('Hidden tones (${tones.length})'),
-          tilePadding: EdgeInsets.zero,
           children: [
             for (final tone in tones)
               ListTile(
@@ -132,7 +152,9 @@ class _HiddenTonesSection extends StatelessWidget {
                   identifier: 'tone_list_restore_${tone.id}',
                   child: TextButton(
                     onPressed: () async {
-                      await context.read<ConfigStore>().resetToneToDefault(tone.id);
+                      await context.read<ConfigStore>().resetToneToDefault(
+                        tone.id,
+                      );
                       onRestored();
                     },
                     child: const Text('Restore'),
