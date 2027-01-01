@@ -36,25 +36,11 @@ text with filler. There's no account. Download a model once and rewriting works
 offline, or connect a cloud provider with your own API key.
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="The Rewrite screen with a finished rewrite" width="24%">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="The list of tones" width="24%">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="The network switches in Privacy" width="24%">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="The Rewrite screen in dark mode" width="24%">
+  <img src="docs/screenshots/rewrite.png" alt="The Rewrite screen with a finished rewrite" width="23%">&nbsp;
+  <img src="docs/screenshots/tones.png" alt="The list of tones" width="23%">&nbsp;
+  <img src="docs/screenshots/privacy.png" alt="The network switches in Privacy" width="23%">&nbsp;
+  <img src="docs/screenshots/dark.png" alt="The Rewrite screen in dark mode" width="23%">
 </p>
-
-## Contents
-
-- [Features](#features)
-- [How processing works](#how-processing-works)
-- [Privacy and network activity](#privacy-and-network-activity)
-- [Install](#install)
-- [Platform support](#platform-support)
-- [Storage and downloads](#storage-and-downloads)
-- [Development](#development)
-- [Architecture](#architecture)
-- [Contributing](#contributing)
-- [Support](#support)
-- [License](#license)
 
 ## Features
 
@@ -82,8 +68,8 @@ offline, or connect a cloud provider with your own API key.
 
 ## How processing works
 
-You pick a mode during setup and can change it any time in **Settings →
-Processing mode**.
+You pick a mode during setup and can change it any time in **Settings**, under
+**Where rewrites run**.
 
 | Mode | Where rewrites run | When text can leave your phone |
 | --- | --- | --- |
