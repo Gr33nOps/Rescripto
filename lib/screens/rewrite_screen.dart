@@ -193,7 +193,9 @@ class _RewriteScreenState extends State<RewriteScreen> {
   }
 
   Future<void> _rewrite(RewriteController controller) async {
-    FocusScope.of(context).unfocus();
+    // On the field itself: unfocusing the scope would bring the keyboard back
+    // the next time a sheet closes.
+    _draftFocus.unfocus();
     _revealOutcome();
     try {
       await controller.rewrite();

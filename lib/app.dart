@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'core/app_messenger.dart';
@@ -68,6 +69,11 @@ class _RescriptoMaterialApp extends StatelessWidget {
       themeMode: settings.themeModeValue,
       home: settings.onboardingCompleted ? const HomeShell() : const OnboardingScreen(),
       routes: AppRoutes.routes,
+      // App bars set this too, but not every screen has one.
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: Theme.of(context).appBarTheme.systemOverlayStyle!,
+        child: child!,
+      ),
     );
   }
 }

@@ -70,7 +70,7 @@ class _ToneListScreenState extends State<ToneListScreen> {
                           tone.description.isEmpty
                               ? tone.instruction
                               : tone.description,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                         trailing: ReorderableDragStartListener(

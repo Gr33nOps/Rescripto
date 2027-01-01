@@ -18,9 +18,13 @@ abstract final class AppTheme {
   static const double radius = 10;
   static const double chipRadius = 8;
 
-  static ThemeData light() => _base(_scheme(Brightness.light));
+  // Kept, so a settings change doesn't rebuild both themes.
+  static final ThemeData _light = _base(_scheme(Brightness.light));
+  static final ThemeData _dark = _base(_scheme(Brightness.dark));
 
-  static ThemeData dark() => _base(_scheme(Brightness.dark));
+  static ThemeData light() => _light;
+
+  static ThemeData dark() => _dark;
 
   static ColorScheme _scheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
@@ -174,6 +178,9 @@ abstract final class AppTheme {
           statusBarBrightness: scheme.brightness,
           statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
           systemNavigationBarColor: scheme.surface,
+          // Otherwise Android puts a strip behind the gesture bar in the
+          // phone's theme, which is wrong when the app is set to the other.
+          systemNavigationBarContrastEnforced: false,
           systemNavigationBarIconBrightness: isDark
               ? Brightness.light
               : Brightness.dark,

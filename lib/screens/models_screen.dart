@@ -310,6 +310,7 @@ class _DownloadProgress extends StatelessWidget {
   }
 
   String _detailLine() {
+    if (progress.totalMb == 0) return 'Starting…';
     final base = '${_mb(progress.receivedMb)} of ${_mb(progress.totalMb)}';
     final speed = progress.speedMbPerSec;
     final eta = progress.eta;

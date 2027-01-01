@@ -50,4 +50,28 @@ void main() {
     await tester.pump();
     expect(find.text('hello there'), findsOneWidget);
   });
+
+  testWidgets('the keyboard stays away after a rewrite when a sheet closes', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(draft);
+    await tester.pump();
+    tester.testTextInput.enterText('hello there');
+    await tester.pump();
+
+    await tester.tap(find.text('Rewrite').first);
+    await AppHarness.settle(tester);
+    await tester.tap(find.byTooltip('All tones'));
+    await AppHarness.settle(tester);
+    expect(find.text('Tone'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await AppHarness.settle(tester);
+    expect(find.text('Tone'), findsNothing);
+
+    final field = tester.state<EditableTextState>(
+      find.descendant(of: draft, matching: find.byType(EditableText)),
+    );
+    expect(field.widget.focusNode.hasFocus, isFalse);
+  });
 }

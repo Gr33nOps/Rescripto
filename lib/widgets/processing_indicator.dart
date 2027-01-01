@@ -62,7 +62,7 @@ class ProcessingIndicator extends StatelessWidget {
   }
 
   String _shortLabel(RoutingDecision decision) {
-    if (decision.isBlocked) return 'Setup needed';
+    if (decision.isBlocked) return 'Set up';
     final mode = decision.reason.split(': ').first;
     if (mode != 'Hybrid') return mode;
     final side = decision.target!.providerId == null ? 'On-device' : 'Cloud';

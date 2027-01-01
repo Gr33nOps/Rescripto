@@ -2,7 +2,7 @@
 
 <p><i>hey sorry i cant make it tmrw, something came up at home. can we do thursday instead?</i></p>
 <p>becomes</p>
-<p><b>I'm sorry, but I can't make it tomorrow because something has come up at home. Could we do Thursday instead?</b></p>
+<p><b>Hey, sorry, I can't make it tomorrow. Something came up at home. Could we do Thursday instead?</b></p>
 
 <p>It runs on your phone. Download a model once (Gemma 3 1B, Llama 3.2 1B or 3B, or Qwen 2.5 1.5B) and it works offline, with no account.</p>
 

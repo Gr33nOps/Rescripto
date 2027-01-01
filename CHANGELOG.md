@@ -34,6 +34,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - The "Add a cloud provider" notice goes away as soon as you add one, and the
   keyboard stays open when it does.
 - Every screen fits at double text size on a small phone.
+- The keyboard no longer comes back over the result when you close the tone
+  list or the options after a rewrite.
+- The strip behind Android's gesture bar matches the app when its theme differs
+  from the phone's.
 
 ## [1.3.4] - 2026-12-28
 
